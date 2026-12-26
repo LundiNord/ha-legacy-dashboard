@@ -8,7 +8,7 @@ supported"*. The companion app shows the same message because it uses the same
 old web engine. These devices still have good screens, so this project gives
 them a dashboard again.
 
-**[See the demo](https://balexandre.github.io/ha-legacy-dashboard/)**: a
+**[See the demo](https://lundinord.github.io/ha-legacy-dashboard/)**: a
 sample dashboard rendered by the app, with made-up data.
 
 ## What it does
