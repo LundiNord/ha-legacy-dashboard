@@ -61,12 +61,12 @@ The constraints that drive the design are:
 
 ## Installation
 
-[![Open your Home Assistant instance and show the add repository dialog with this repository URL pre-filled.](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fbalexandre%2Fha-legacy-dashboard)
+[![Open your Home Assistant instance and show the add repository dialog with this repository URL pre-filled.](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FLundiNord%2Fha-legacy-dashboard)
 
 1. Click the button above to add this repository to your Home Assistant. Or
    add it by hand: go to **Settings → Apps → App store**, open the **⋮** menu,
    choose **Repositories** and add
-   `https://github.com/balexandre/ha-legacy-dashboard`.
+   `https://github.com/LundiNord/ha-legacy-dashboard`.
 2. Install **Legacy Dashboard**. Home Assistant builds it on your device, which
    takes a minute or two.
 3. On the app's **Configuration** tab, list the dashboards it may show (their
