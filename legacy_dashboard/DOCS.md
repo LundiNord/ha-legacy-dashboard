@@ -16,7 +16,9 @@ refreshes the cards when states change.
   Add `energy` for an Energy page with the meters from Home Assistant's energy
   settings, for today, yesterday, this week, month or year.
 - `language`: language for state names (`en`, `da`, ...).
-- `appearance`: `auto` (default), `dark` or `light`. With `auto` the page
+- `appearance`: `auto` (default), `sun`, `dark` or `light`. `sun` is light from
+  sunrise to sunset and dark at night, using Home Assistant's `sun.sun`. Restart
+  the app after changing it. With `auto` the page
   follows each view's Home Assistant theme: a theme with a light background
   gives the light look, anything else the dark one. A view without a theme
   uses Home Assistant's default theme. So if an automation puts

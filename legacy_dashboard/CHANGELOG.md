@@ -151,3 +151,9 @@
 - Maxi Media Player (`custom:maxi-media-player`): the player with cover,
   buttons and volume, the choice of player, grouping and volumes per speaker.
   The media browser, queue and search aren't available.
+
+## 0.9.0
+
+- `appearance: sun`: light by day and dark by night, switching open pages at
+  sunrise and sunset. `auto`, `dark` and `light` work as before.
+- History bars: "Off", "Closed" and similar labels are readable on the dark grey.
