@@ -50,7 +50,7 @@ OPTIONS_FILE = Path(os.environ.get("OPTIONS_FILE", "/data/options.json"))
 
 def load_options():
     opts = {"dashboards": ["dashboard-kitchen"], "language": "en", "appearance": "auto", "text_size": 120, "auto_switch": 0,
-            "tab_icons_only": False,
+            "return_to_first_tab": 0, "tab_icons_only": False,
             "tab_dashboards": []}
     if OPTIONS_FILE.exists():
         opts.update(json.loads(OPTIONS_FILE.read_text()))
@@ -344,7 +344,8 @@ class Hass:
         return val
 
     def _bump_config(self):
-        blob = json.dumps([self.lovelace, self.themes, self.default_theme], sort_keys=True) + static_version() + "%d-%d" % (text_size(self.opts), auto_switch(self.opts))
+        blob = json.dumps([self.lovelace, self.themes, self.default_theme], sort_keys=True) + static_version() + "%d-%d-%d" % (
+            text_size(self.opts), auto_switch(self.opts), return_to_first_tab(self.opts))
         look = self.opts.get("appearance", "auto")
         blob += "%s-%s-%s" % (bool(self.opts.get("tab_icons_only")), look, self.appearance(None) if look == "sun" else "")
         self.config_ver = hashlib.sha1(blob.encode()).hexdigest()[:10]
@@ -560,6 +561,15 @@ def text_size(opts):
         return 120
 
 
+def return_to_first_tab(opts):
+    """The return_to_first_tab option: seconds without a touch, 0 when off. At least 10."""
+    try:
+        n = int(opts.get("return_to_first_tab") or 0)
+    except (TypeError, ValueError):
+        return 0
+    return min(3600, max(10, n)) if n > 0 else 0
+
+
 def auto_switch(opts):
     """The auto_switch option: seconds per page, 0 when off. At least 5, so a page can load and be read."""
     try:
@@ -606,7 +616,7 @@ PAGE = """<!DOCTYPE html>
 <link rel="stylesheet" href="/static/style.css?{sv}-{ts}">
 <style>{css}</style>
 </head>
-<body class="theme-{mode}" data-ver="{ver}" data-rev="{rev}" data-d="{dash}" data-v="{view}" data-e="{more}" data-switch="{switch}">
+<body class="theme-{mode}" data-ver="{ver}" data-rev="{rev}" data-d="{dash}" data-v="{view}" data-e="{more}" data-switch="{switch}" data-return="{ret}">
 <div id="offline" class="offline{off}">Reconnecting to Home Assistant…</div>
 {tabs}
 <main id="view">{layout}</main>
@@ -628,7 +638,7 @@ async def page(request):
     v = request.query.get("v", "")
     more = request.query.get("e", "")
     r = await hass.render(dash, v, more)
-    html = PAGE.format(title=render.E(r["title"]), mode=r["mode"], theme_color=THEME_COLORS[r["mode"]], status_bar=STATUS_BAR[r["mode"]], sv=static_version(), ts=text_size(hass.opts), switch=auto_switch(hass.opts), css=r["css"], ver=hass.config_ver,
+    html = PAGE.format(title=render.E(r["title"]), mode=r["mode"], theme_color=THEME_COLORS[r["mode"]], status_bar=STATUS_BAR[r["mode"]], sv=static_version(), ts=text_size(hass.opts), switch=auto_switch(hass.opts), ret=return_to_first_tab(hass.opts), css=r["css"], ver=hass.config_ver,
                        rev=hass.rev, dash=render.E(dash), view=render.E(render.view_path(r["views"][r["vidx"]], r["vidx"]) if r["views"] else ""),
                        off="" if hass.connected else " show", tabs=r["tabs"], layout=r["layout"],
                        more=render.E(more))

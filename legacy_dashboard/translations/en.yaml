@@ -14,6 +14,9 @@ configuration:
   auto_switch:
     name: Switch pages automatically
     description: Seconds until the next tab opens by itself. 0 turns it off.
+  return_to_first_tab:
+    name: Return to the first tab
+    description: Seconds without a touch until the first tab opens again, such as 60. 0 turns it off. Has no effect while pages switch automatically.
   tab_icons_only:
     name: Only icons in the tabs
     description: "Show only the icon of every tab, whatever the page's own setting. Pages without an icon keep their title."

@@ -32,6 +32,10 @@ refreshes the cards when states change.
   waits at least a minute, or two minutes while a light panel is open. It
   follows the tab bar, so use `tab_dashboards` to include several dashboards.
   Restart the app after changing it.
+- `return_to_first_tab`: open the first tab again after this many seconds
+  without a touch (for example 60). It also closes an open light panel. 0
+  (default) turns it off, and 10 is the shortest. It has no effect while
+  `auto_switch` is on. Restart the app after changing it.
 - `tab_icons_only`: `true` shows only the icon of every tab, also for views with
   "Show icon and title" on and for the Energy page. Views without an icon keep
   their title. `false` (default) follows each view's own setting. Restart the

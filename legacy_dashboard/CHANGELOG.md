@@ -179,3 +179,8 @@
 ## 0.9.3
 
 - `tab_icons_only`: show only the icon of every tab.
+
+## 0.10.0
+
+- `return_to_first_tab`: open the first tab again after some seconds without a
+  touch.

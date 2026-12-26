@@ -14,6 +14,9 @@ configuration:
   auto_switch:
     name: Seiten automatisch wechseln
     description: Sekunden, bis sich der nächste Tab von selbst öffnet. 0 schaltet es aus.
+  return_to_first_tab:
+    name: Zurück zum ersten Tab
+    description: Sekunden ohne Berührung, bis sich wieder der erste Tab öffnet, z. B. 60. 0 schaltet es aus. Ohne Wirkung, solange die Seiten automatisch wechseln.
   tab_icons_only:
     name: Nur Symbole in den Tabs
     description: "Zeigt bei jedem Tab nur das Symbol, egal was bei der Seite eingestellt ist. Seiten ohne Symbol behalten ihren Titel."
