@@ -2295,7 +2295,8 @@ def render_tabs(ctx, dash, views, cur, groups=None):
             # Icons that aren't bundled look all the same here, so those keep their title.
             bundled = str(view.get("icon") or "").split(":", 1)[-1] in ctx.d.mdi
             cls = "tab sel" if (gdash == dash and (i == cur or view_path(view, i) == views[cur].get("tab_parent"))) else "tab"
-            if ic and (not label or (bundled and not view.get("show_icon_and_title"))):
+            with_title = view.get("show_icon_and_title") and not ctx.d.opts.get("tab_icons_only")
+            if ic and (not label or (bundled and not with_title)):
                 tabs.append('<a class="%s tabicon" href="/?d=%s&amp;v=%s" title="%s" aria-label="%s">%s</a>' % (
                     cls, E(gdash), E(view_path(view, i)), label, label, ic))
             else:

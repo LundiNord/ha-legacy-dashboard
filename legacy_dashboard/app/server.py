@@ -50,6 +50,7 @@ OPTIONS_FILE = Path(os.environ.get("OPTIONS_FILE", "/data/options.json"))
 
 def load_options():
     opts = {"dashboards": ["dashboard-kitchen"], "language": "en", "appearance": "auto", "text_size": 120, "auto_switch": 0,
+            "tab_icons_only": False,
             "tab_dashboards": []}
     if OPTIONS_FILE.exists():
         opts.update(json.loads(OPTIONS_FILE.read_text()))
@@ -345,7 +346,7 @@ class Hass:
     def _bump_config(self):
         blob = json.dumps([self.lovelace, self.themes, self.default_theme], sort_keys=True) + static_version() + "%d-%d" % (text_size(self.opts), auto_switch(self.opts))
         look = self.opts.get("appearance", "auto")
-        blob += "%s-%s" % (look, self.appearance(None) if look == "sun" else "")
+        blob += "%s-%s-%s" % (bool(self.opts.get("tab_icons_only")), look, self.appearance(None) if look == "sun" else "")
         self.config_ver = hashlib.sha1(blob.encode()).hexdigest()[:10]
 
     @staticmethod
