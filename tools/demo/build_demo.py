@@ -45,6 +45,7 @@ class DemoHass(server.Hass):
         self.translations = json.loads((HERE / "translations.json").read_text())
         self.lovelace = {DASH: D.DASHBOARD}
         self.connected = True
+        self.currency = "EUR"
 
     async def fetch_missing(self, missing):
         now = time.time()
@@ -70,6 +71,10 @@ class DemoHass(server.Hass):
             for sid in key[1]:
                 out.update(D.statistics(sid, key[2], key[3], key[4]))
             return out
+        if kind == "energy_prefs":
+            return D.ENERGY
+        if kind == "energy_stats":
+            return D.energy_statistics(key[1], key[2], key[3], key[4])
         if kind == "statistic":
             return float(D.STATES.get(key[1], {}).get("state") or 0)
         if kind == "calendar":
