@@ -85,7 +85,12 @@ STATES = {
                                       media_artist="Demo Radio", media_album_name="Live",
                                       entity_picture="/local/demo/album.svg", volume_level=0.3,
                                       supported_features=ALL_FEATURES, source_list=["Radio", "TV", "AirPlay"],
-                                      source="Radio"),
+                                      source="Radio", group_members=["media_player.kitchen_speaker", "media_player.hallway_speaker"]),
+    "media_player.hallway_speaker": s("playing", "Hallway speaker", 12, media_title="Morning Jazz",
+                                      media_artist="Demo Radio", volume_level=0.2, supported_features=ALL_FEATURES,
+                                      entity_picture="/local/demo/album.svg",
+                                      group_members=["media_player.kitchen_speaker", "media_player.hallway_speaker"]),
+    "media_player.bedroom_speaker": s("idle", "Bedroom speaker", 300, volume_level=0.15, supported_features=ALL_FEATURES),
 
     # people and presence
     "person.alex": s("home", "Alex", 180),
@@ -533,6 +538,8 @@ TOUR = {"title": "All cards", "path": "cards", "icon": "mdi:view-dashboard-varia
         {"type": "light", "entity": "light.living_room", "grid_options": {"columns": 6}},
         {"type": "button", "entity": "switch.coffee_machine", "name": "Coffee", "grid_options": {"columns": 6}},
         {"type": "media-control", "entity": "media_player.kitchen_speaker"},
+        {"type": "custom:maxi-media-player", "title": "Maxi Media Player", "entityNameRegexToReplace": " speaker", "entities": [
+            "media_player.kitchen_speaker", "media_player.hallway_speaker", "media_player.bedroom_speaker"]},
         {"type": "markdown", "content": "### Markdown\n<ha-alert alert-type=\"info\">Alerts, tables and "
                                         "<font color=\"#43a047\">colours</font> work.</ha-alert>\n\n"
                                         "- Rendered on the server\n- No JavaScript needed"},

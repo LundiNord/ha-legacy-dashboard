@@ -44,7 +44,8 @@ work), clock, weather-forecast, light, thermostat, gauge, alarm-panel,
 todo-list, shopping-list, media-control, picture, picture-entity,
 picture-glance, horizontal-stack, vertical-stack, grid, conditional,
 entity-filter and area, plus M3 Cards' `m3-heading-card`,
-`m3-chip-buttons-card` and `m3-media-card`. Card `visibility` conditions on states work; screen
+`m3-chip-buttons-card` and `m3-media-card`. `maxi-media-player` works too, without its
+media browser, queue and search. Card `visibility` conditions on states work; screen
 and user conditions are treated as visible.
 
 Custom cards fall back to a list of their `entity`/`entities`, or a short note.
