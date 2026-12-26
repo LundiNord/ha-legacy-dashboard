@@ -39,6 +39,7 @@ button {
   padding: 8px 14px; margin: 0 6px 6px 0; border-radius: 20px; background: #1a2027; color: #9aa3ad;
 }
 .tab .ic { margin-right: 6px; width: 20px; height: 20px; }
+.tab.tabicon .ic { margin: 0 4px; }
 .tab.sel { background: #2b3a4a; color: #fff; }
 
 /* ---- layout ---- */

@@ -352,7 +352,7 @@ def button(entity, name=None):
 
 SEVERITY = {"green": 50, "yellow": 25, "red": 0}
 
-HOME = {"title": "Home", "path": "home", "icon": "mdi:home", "type": "sections", "max_columns": 3, "sections": [
+HOME = {"title": "Home", "path": "home", "icon": "mdi:home", "show_icon_and_title": True, "type": "sections", "max_columns": 3, "sections": [
     {"type": "grid", "cards": [
         {"type": "clock", "clock_size": "large"},
         {"type": "weather-forecast", "entity": "weather.home", "forecast_type": "daily", "show_current": True,
@@ -391,7 +391,7 @@ HOME = {"title": "Home", "path": "home", "icon": "mdi:home", "type": "sections",
     ]},
 ]}
 
-HOUSEHOLD = {"title": "Household", "path": "household", "icon": "mdi:washing-machine", "type": "sections",
+HOUSEHOLD = {"title": "Household", "path": "household", "icon": "mdi:washing-machine", "show_icon_and_title": True, "type": "sections",
              "max_columns": 3, "sections": [
     {"type": "grid", "cards": [
         heading("Dishwasher", "mdi:dishwasher"),
@@ -437,7 +437,7 @@ FLOOR_ELEMENTS = [
      "style": {"left": "84%", "top": "88%", "color": "#e8eaed", "font-size": "13px"}},
 ]
 
-CAMERAS = {"title": "Cameras", "path": "cameras", "icon": "mdi:cctv", "type": "sections", "max_columns": 3,
+CAMERAS = {"title": "Cameras", "path": "cameras", "icon": "mdi:cctv", "show_icon_and_title": True, "type": "sections", "max_columns": 3,
            "sections": [
     {"type": "grid", "cards": [
         heading("Floor plan", "mdi:floor-plan"),
@@ -458,7 +458,7 @@ CAMERAS = {"title": "Cameras", "path": "cameras", "icon": "mdi:cctv", "type": "s
                "grid_options": {"columns": 6}}]},
 ]}
 
-GRAPHS = {"title": "Graphs", "path": "graphs", "icon": "mdi:chart-line", "type": "sections", "max_columns": 3,
+GRAPHS = {"title": "Graphs", "path": "graphs", "icon": "mdi:chart-line", "show_icon_and_title": True, "type": "sections", "max_columns": 3,
           "sections": [
     {"type": "grid", "cards": [
         heading("History", "mdi:chart-line"),
@@ -489,7 +489,7 @@ GRAPHS = {"title": "Graphs", "path": "graphs", "icon": "mdi:chart-line", "type":
     ]},
 ]}
 
-TOUR = {"title": "All cards", "path": "cards", "icon": "mdi:view-dashboard-variant", "type": "sections",
+TOUR = {"title": "All cards", "path": "cards", "icon": "mdi:view-dashboard-variant", "show_icon_and_title": True, "type": "sections",
         "max_columns": 3, "sections": [
     {"type": "grid", "cards": [
         heading("Tile features", "mdi:tune"),
@@ -553,7 +553,7 @@ TOUR = {"title": "All cards", "path": "cards", "icon": "mdi:view-dashboard-varia
     ]},
 ]}
 
-MASONRY = {"title": "Masonry", "path": "masonry", "icon": "mdi:view-quilt", "cards": [
+MASONRY = {"title": "Masonry", "path": "masonry", "icon": "mdi:view-quilt", "show_icon_and_title": True, "cards": [
     tile("light.kitchen"), {"type": "weather-forecast", "entity": "weather.home", "show_forecast": False},
     {"type": "entities", "entities": ["sensor.living_room_temperature", "sensor.living_room_humidity",
                                       "sensor.power_now"]},

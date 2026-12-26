@@ -2291,9 +2291,16 @@ def render_tabs(ctx, dash, views, cur, groups=None):
                 continue
             label = E(view.get("title") or "")
             ic = ctx.icon(None, view["icon"]) if view.get("icon") else ""
+            # Like HA: a tab with an icon shows its title only with show_icon_and_title.
+            # Icons that aren't bundled look all the same here, so those keep their title.
+            bundled = str(view.get("icon") or "").split(":", 1)[-1] in ctx.d.mdi
             cls = "tab sel" if (gdash == dash and (i == cur or view_path(view, i) == views[cur].get("tab_parent"))) else "tab"
-            tabs.append('<a class="%s" href="/?d=%s&amp;v=%s">%s<span>%s</span></a>' % (
-                cls, E(gdash), E(view_path(view, i)), ic, label if (label or not ic) else ""))
+            if ic and (not label or (bundled and not view.get("show_icon_and_title"))):
+                tabs.append('<a class="%s tabicon" href="/?d=%s&amp;v=%s" title="%s" aria-label="%s">%s</a>' % (
+                    cls, E(gdash), E(view_path(view, i)), label, label, ic))
+            else:
+                tabs.append('<a class="%s" href="/?d=%s&amp;v=%s">%s<span>%s</span></a>' % (
+                    cls, E(gdash), E(view_path(view, i)), ic, label))
     if len(tabs) < 2:
         tabs = []
     back = ""
