@@ -160,3 +160,5 @@
 - Names built from parts (entity, device, area, floor or text), as Home
   Assistant's card editor saves them, work on every card. They gave the error
   "'dict' object has no attribute 'replace'".
+- The settings have names and explanations in Home Assistant, in English and
+  German.
