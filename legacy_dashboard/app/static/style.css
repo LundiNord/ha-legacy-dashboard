@@ -84,7 +84,7 @@ form.err .card, form.err .row { background: #4a1c1a; }
 .tile.split .ticon { display: block; padding: 10px 0 10px 10px; height: 100%; }
 .tile.split .tbody { display: block; -webkit-flex: 1 1 auto; flex: 1 1 auto; min-width: 0; padding: 10px 10px 10px 0; }
 .tile.split .tbody .txt { display: block; }
-.tile .nm { font-size: 15px; line-height: 1.2; }
+.tile .nm { font-size: 15px; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; }
 .tile .sec { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
 .tile.vert { -webkit-flex-direction: column; flex-direction: column; text-align: center; }
 .tile.vert .ibox { margin: 0 0 8px; }
@@ -274,6 +274,7 @@ ha-alert[alert-type="success"] { border-left-color: #66bb6a; background: rgba(10
 .has-feat .trow .tbody { padding: 0; }
 .has-feat .trow .ticon { padding: 0; }
 .has-feat .trow > form { -webkit-flex: 0 0 50px; flex: 0 0 50px; }
+.tgraph .chart { margin-top: 8px; border-radius: 8px; overflow: hidden; }
 .frow { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; margin-top: 10px; }
 .frow > form { -webkit-flex: 1 1 0; flex: 1 1 0; margin-left: 8px; }
 .frow > form:first-child { margin-left: 0; }

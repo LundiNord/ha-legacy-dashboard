@@ -44,14 +44,27 @@ DOMAIN_ICONS = {
     "input_text": "form-textbox", "input_datetime": "calendar-clock", "time": "clock-outline",
     "binary_sensor": ("checkbox-marked-circle", "radiobox-blank"), "sensor": "eye",
 }
-SENSOR_DC_ICONS = {
-    "temperature": "thermometer", "humidity": "water-percent", "battery": "battery",
-    "power": "flash", "energy": "lightning-bolt", "monetary": "cash", "timestamp": "clock",
-    "date": "calendar", "duration": "timer-outline", "illuminance": "brightness-5",
-    "pressure": "gauge", "atmospheric_pressure": "gauge", "voltage": "sine-wave",
-    "current": "current-ac", "carbon_dioxide": "molecule-co2", "pm25": "blur",
-    "wind_speed": "weather-windy", "signal_strength": "wifi", "enum": "format-list-bulleted",
-    "distance": "arrow-left-right", "speed": "speedometer", "weight": "weight",
+SENSOR_DC_ICONS = {  # as in Home Assistant's sensor/icons.json
+    "absolute_humidity": "water-opacity", "apparent_power": "flash", "aqi": "air-filter", "area": "texture-box",
+    "atmospheric_pressure": "thermometer-lines", "battery": "battery",
+    "blood_glucose_concentration": "spoon-sugar", "carbon_dioxide": "molecule-co2",
+    "carbon_monoxide": "molecule-co", "conductivity": "sprout-outline", "current": "current-ac",
+    "data_rate": "transmission-tower", "data_size": "database", "date": "calendar",
+    "distance": "arrow-left-right", "duration": "progress-clock", "energy": "lightning-bolt",
+    "energy_storage": "car-battery", "enum": "eye", "frequency": "sine-wave", "gas": "meter-gas",
+    "humidity": "water-percent", "illuminance": "brightness-5", "irradiance": "sun-wireless",
+    "moisture": "water-percent", "monetary": "cash", "nitrogen_dioxide": "molecule",
+    "nitrogen_monoxide": "molecule", "nitrous_oxide": "molecule", "ozone": "molecule", "ph": "ph",
+    "pm1": "molecule", "pm10": "molecule", "pm25": "molecule", "pm4": "molecule", "power": "flash",
+    "power_factor": "angle-acute", "precipitation": "weather-rainy",
+    "precipitation_intensity": "weather-pouring", "pressure": "gauge", "radon": "radioactive",
+    "reactive_energy": "lightning-bolt", "reactive_power": "flash", "signal_strength": "wifi",
+    "sound_pressure": "ear-hearing", "speed": "speedometer", "sulphur_dioxide": "molecule",
+    "temperature": "thermometer", "temperature_delta": "thermometer", "timestamp": "clock",
+    "uptime": "clock-start", "volatile_organic_compounds": "molecule",
+    "volatile_organic_compounds_parts": "molecule", "voltage": "sine-wave", "volume": "car-coolant-level",
+    "volume_flow_rate": "pipe-valve", "volume_storage": "storage-tank", "water": "water", "weight": "weight",
+    "wind_direction": "compass-rose", "wind_speed": "weather-windy",
 }
 BINARY_DC_ICONS = {
     "door": ("door-open", "door-closed"), "garage_door": ("garage-open", "garage"),
@@ -263,8 +276,15 @@ class Ctx:
         if prec is None:
             prec = opts.get("suggested_display_precision")
         if prec is not None:
-            return "%.*f" % (int(prec), v)
-        return str(raw)
+            return self.group_digits("%.*f" % (int(prec), v))
+        return self.group_digits(str(raw))
+
+    def group_digits(self, text):
+        """1535.76 -> 1,535.76, as Home Assistant does in English."""
+        if not str(self.d.opts.get("language") or "en").startswith("en"):
+            return text
+        m = re.match(r"^(-?)(\d{4,})(\.\d+)?$", text)
+        return "%s%s%s" % (m.group(1), "{:,}".format(int(m.group(2))), m.group(3) or "") if m else text
 
     def tstate(self, eid, state=None):
         """Translated state text, without unit."""
@@ -587,6 +607,9 @@ def tile_card(ctx, cfg):
                 '<a class="tbody" href="%s">%s</a>' % (E(ctx.more_href(eid)), text)
         else:
             row = icon + text
+            tap = resolve_tap(ctx, cfg, eid) if dom == "sensor" else None
+            if tap:
+                return '<div class="%s has-feat"%s>%s%s</div>' % (cls, st, wrap_tap(ctx, tap, row, "trow"), feats)
         return '<div class="%s has-feat"%s><div class="trow">%s</div>%s</div>' % (cls, st, row, feats)
     if dom in PANEL_DOMAINS and (cfg.get("tap_action") or {}).get("action", "more-info") == "more-info":
         # Like HA: the icon toggles, the rest opens the light's panel.
@@ -627,6 +650,28 @@ def tile_state(ctx, eid, content):
     return " · ".join(out) or ctx.state_html(eid)
 
 
+def trend_graph(ctx, eid, hours, rgb):
+    """The trend-graph feature: a small line of the sensor's history."""
+    a = ctx.attrs(eid)
+    if not eid.startswith("sensor.") or not (a.get("unit_of_measurement") or a.get("state_class")):
+        return ""
+    hours = float(hours or 24)
+    now = ctx.now.timestamp()
+    t0 = now - hours * 3600
+    # The last value in each of 120 steps: enough for a tile, light for an old tablet.
+    steps = {}
+    for t, v in history_series(ctx, [eid], hours)[0][1]:
+        if isinstance(v, float):
+            steps[int((max(t, t0) - t0) / (now - t0) * 120)] = (t, v)
+    pts = [steps[k] for k in sorted(steps)]
+    if not pts:
+        return ""
+    if len(pts) == 1:
+        pts.insert(0, (t0, pts[0][1]))
+    col = "rgb(%d,%d,%d)" % tuple(rgb) if rgb else "#4dd0c4"
+    return '<div class="tgraph">%s</div>' % charts.line_chart([(col, pts)], t0, now, fill=True, labels=False, height=42)
+
+
 def tile_features(ctx, cfg, eid):
     """HA tile features that make sense without JavaScript, as rows of buttons."""
     if not eid or ctx.state(eid) == "unavailable":
@@ -638,7 +683,9 @@ def tile_features(ctx, cfg, eid):
     rows = []
     for f in cfg.get("features") or []:
         ftype = f.get("type") if isinstance(f, dict) else None
-        if ftype == "media-player-playback":
+        if ftype == "trend-graph":
+            rows.append(trend_graph(ctx, eid, f.get("hours_to_show"), color_rgb(cfg.get("color"))))
+        elif ftype == "media-player-playback":
             btns = []
             if sf & MP_PREVIOUS:
                 btns.append(post_button(ctx, {"domain": "media_player", "service": "media_previous_track", "target": target},

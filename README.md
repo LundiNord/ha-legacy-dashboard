@@ -105,7 +105,7 @@ the home screen and keep the screen on while charging (Developer options →
 | Card | Notes |
 | --- | --- |
 | `tile`, `button`, `entity`, `sensor` | Tapping toggles switches, fans and so on, or runs the card's `tap_action`. On light tiles the icon toggles and the rest opens a light panel (brightness, white temperature, colours). Tile `color` and `state_content` work. The sensor card draws its graph |
-| Tile features | Toggle, light brightness/temperature, select options, numeric input, target temperature, climate/fan/humidifier/water heater modes, vacuum, lawn mower, alarm, cover, fan speed, lock, update, counter and media player controls, as buttons |
+| Tile features | Trend graph, toggle, light brightness/temperature, select options, numeric input, target temperature, climate/fan/humidifier/water heater modes, vacuum, lawn mower, alarm, cover, fan speed, lock, update, counter and media player controls, as buttons |
 | `entities`, `glance` | Toggles, scene/script buttons, sections, dividers, weblinks, `secondary_info`, glance `columns` |
 | `heading` | With entity badges |
 | `markdown` | Templates are rendered live by Home Assistant |
