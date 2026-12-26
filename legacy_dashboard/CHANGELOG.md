@@ -131,3 +131,9 @@
   water graphs, sources with costs, devices and gauges, for today, yesterday,
   this week, month or year.
 - The `energy-*` cards also work on your own dashboards, where they show today.
+
+## 0.7.0
+
+- New `auto_switch` option: go to the next tab by itself after a number of
+  seconds. It pauses after a touch, and stays on the page while the app or Home
+  Assistant can't be reached. Off by default.
