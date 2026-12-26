@@ -9,6 +9,7 @@ import colorsys
 import hashlib
 import html
 import json
+import math
 import re
 import time
 from datetime import datetime, timedelta, timezone
@@ -910,9 +911,11 @@ def sensor_card(ctx, cfg):
     if cfg.get("graph") in ("line", "bar"):
         hours = float(cfg.get("hours_to_show") or 24)
         series = history_series(ctx, [eid], hours)
-        if series and series[0][1]:
+        # The history also has states like "unavailable": the line skips them, as in HA.
+        pts = [(t, v) for t, v in series[0][1] if isinstance(v, float)]
+        if pts:
             now = ctx.now.timestamp()
-            graph = charts.line_chart([("#4dd0c4", series[0][1])], now - hours * 3600, now, fill=True, labels=False,
+            graph = charts.line_chart([("#4dd0c4", pts)], now - hours * 3600, now, fill=True, labels=False,
                                       height=60)
     return ('<div class="card sensor%s"><div class="shead"><span class="sname">%s</span>%s</div>'
             '<div class="sval">%s</div>%s</div>') % (" has-graph" if graph else "", E(ctx.name(eid, cfg.get("name"))),
@@ -1392,9 +1395,11 @@ def history_series(ctx, eids, hours):
         numeric = []
         for ts, s in rows:
             try:
-                numeric.append((float(ts), float(s)))
+                v = float(s)
             except (TypeError, ValueError):
-                numeric.append((float(ts), s))
+                v = s
+            # "nan" and "inf" parse as numbers but can't be drawn
+            numeric.append((float(ts), v if not isinstance(v, float) or math.isfinite(v) else s))
         out.append((eid, numeric))
     return out
 

@@ -143,3 +143,5 @@
 - The play/pause button on media cards is round again with its icon in the
   middle, the thermostat's − and + buttons have their full height, and icons on
   tile buttons are centred.
+- Sensor cards with a graph no longer show an error when the sensor was
+  unavailable at some point; the line skips the gap.
