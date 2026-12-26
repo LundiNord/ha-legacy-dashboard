@@ -95,10 +95,10 @@ form.err .card, form.err .row { background: #4a1c1a; }
 .d-sensor.on .ibox { background: #252d36; }
 
 /* button card */
-.button { text-align: center; padding: 16px 10px; }
+.button { text-align: center; padding: 16px 1px; }
 .button .bicon .ic { width: 40px; height: 40px; color: #9aa3ad; }
 .button.on .bicon .ic { color: #ffb74d; }
-.button .nm { margin-top: 6px; font-size: 15px; }
+.button .nm { margin-top: 6px; font-size: 15px; letter-spacing: -.02em; }
 
 /* entities rows */
 .row {

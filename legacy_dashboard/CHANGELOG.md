@@ -118,3 +118,8 @@
 - Markdown cards honour `show_empty: false`.
 - Markdown images with a Home Assistant path (`/api/...`, `/local/...`) load
   through the app.
+
+## 0.5.0
+
+- New `text_size` option in percent (80 to 160). The default is 120, so text is
+  bigger than before; set 100 for the old size.
