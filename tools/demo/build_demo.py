@@ -140,7 +140,7 @@ class Builder:
         vpath = render.view_path(view, r["vidx"])
         doc = server.PAGE.format(
             title=render.E("%s · Legacy Dashboard demo" % r["title"]), mode=r["mode"],
-            theme_color=server.THEME_COLORS[r["mode"]], status_bar=server.STATUS_BAR[r["mode"]], sv=self.version, css=r["css"] + DEMO_CSS,
+            theme_color=server.THEME_COLORS[r["mode"]], status_bar=server.STATUS_BAR[r["mode"]], sv=self.version, ts=server.text_size(self.hass.opts), css=r["css"] + DEMO_CSS,
             ver="demo", rev=0, dash=DASH, view=render.E(vpath), off="", tabs=r["tabs"], layout=r["layout"],
             more=render.E(more))
         doc = doc.replace('<noscript><meta http-equiv="refresh" content="30"></noscript>\n', "")
@@ -162,6 +162,8 @@ class Builder:
             shutil.rmtree(self.out)
         (self.out / "img").mkdir(parents=True)
         shutil.copytree(APP / "static", self.out / "static")
+        style = self.out / "static" / "style.css"
+        style.write_text(server.scale_text(style.read_text(), server.text_size(self.hass.opts)))
         views = D.DASHBOARD["views"]
         self.first = render.view_path(views[0], 0)
         for i, view in enumerate(views):

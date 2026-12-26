@@ -20,6 +20,9 @@ refreshes the cards when states change.
   uses Home Assistant's default theme. So if an automation puts
   a day theme on the view at sunrise and a night theme after sunset, the
   tablet switches with it, without a reload by hand.
+- `text_size`: size of the text in percent, from 80 to 160 (default 120; 100 is
+  the size before 0.5.0). Icons and large numbers, such as clocks, keep their
+  size. Restart the app after changing it.
 - `tab_dashboards`: show the views of several dashboards in one tab bar, in
   this order (for example `dashboard-kitchen` then `dashboard-music`). Each
   must also be in `dashboards`. Empty (default): each dashboard shows only its

@@ -48,7 +48,8 @@ OPTIONS_FILE = Path(os.environ.get("OPTIONS_FILE", "/data/options.json"))
 
 
 def load_options():
-    opts = {"dashboards": ["dashboard-kitchen"], "language": "en", "appearance": "auto", "tab_dashboards": []}
+    opts = {"dashboards": ["dashboard-kitchen"], "language": "en", "appearance": "auto", "text_size": 120,
+            "tab_dashboards": []}
     if OPTIONS_FILE.exists():
         opts.update(json.loads(OPTIONS_FILE.read_text()))
     if os.environ.get("DASHBOARDS"):
@@ -324,7 +325,7 @@ class Hass:
         return val
 
     def _bump_config(self):
-        blob = json.dumps([self.lovelace, self.themes, self.default_theme], sort_keys=True) + static_version()
+        blob = json.dumps([self.lovelace, self.themes, self.default_theme], sort_keys=True) + static_version() + str(text_size(self.opts))
         self.config_ver = hashlib.sha1(blob.encode()).hexdigest()[:10]
 
     @staticmethod
@@ -512,6 +513,27 @@ def static_version():
     return h.hexdigest()[:8]
 
 
+def text_size(opts):
+    """The text_size option in percent, kept within 80-160."""
+    try:
+        return min(160, max(80, int(opts.get("text_size") or 120)))
+    except (TypeError, ValueError):
+        return 120
+
+
+def scale_text(css, percent):
+    """Scale the stylesheet's font sizes.
+
+    Done here because Safari on old iPads ignores -webkit-text-size-adjust
+    percentages. Sizes above 30px (clocks, temperatures) are easy to read
+    already and would outgrow their cards, so they stay as they are.
+    """
+    def size(m):
+        px = int(m.group(1))
+        return m.group(0) if px > 30 else "font-size: %gpx" % round(px * percent / 100, 1)
+    return re.sub(r"font-size: (\d+)px", size, css)
+
+
 THEME_COLORS = {"dark": "#0e1216", "light": "#eef1f5"}
 # iOS home-screen apps: white status bar text on dark pages, black on light ones.
 STATUS_BAR = {"dark": "black-translucent", "light": "default"}
@@ -533,7 +555,7 @@ PAGE = """<!DOCTYPE html>
 <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32.png">
 <link rel="icon" type="image/svg+xml" href="/static/icon.svg">
 <noscript><meta http-equiv="refresh" content="30"></noscript>
-<link rel="stylesheet" href="/static/style.css?{sv}">
+<link rel="stylesheet" href="/static/style.css?{sv}-{ts}">
 <style>{css}</style>
 </head>
 <body class="theme-{mode}" data-ver="{ver}" data-rev="{rev}" data-d="{dash}" data-v="{view}" data-e="{more}">
@@ -558,7 +580,7 @@ async def page(request):
     v = request.query.get("v", "")
     more = request.query.get("e", "")
     r = await hass.render(dash, v, more)
-    html = PAGE.format(title=render.E(r["title"]), mode=r["mode"], theme_color=THEME_COLORS[r["mode"]], status_bar=STATUS_BAR[r["mode"]], sv=static_version(), css=r["css"], ver=hass.config_ver,
+    html = PAGE.format(title=render.E(r["title"]), mode=r["mode"], theme_color=THEME_COLORS[r["mode"]], status_bar=STATUS_BAR[r["mode"]], sv=static_version(), ts=text_size(hass.opts), css=r["css"], ver=hass.config_ver,
                        rev=hass.rev, dash=render.E(dash), view=render.E(render.view_path(r["views"][r["vidx"]], r["vidx"]) if r["views"] else ""),
                        off="" if hass.connected else " show", tabs=r["tabs"], layout=r["layout"],
                        more=render.E(more))
@@ -691,7 +713,10 @@ async def static(request):
     if "/" in name or not p.is_file():
         raise web.HTTPNotFound()
     ctype = STATIC_TYPES.get(p.suffix, "application/octet-stream")
-    return web.Response(body=p.read_bytes(), content_type=ctype, headers={"Cache-Control": "max-age=86400"})
+    body = p.read_bytes()
+    if name == "style.css":
+        body = scale_text(body.decode(), text_size(request.app["hass"].opts)).encode()
+    return web.Response(body=body, content_type=ctype, headers={"Cache-Control": "max-age=86400"})
 
 
 STATIC_TYPES = {".css": "text/css", ".js": "application/javascript", ".png": "image/png", ".svg": "image/svg+xml"}
