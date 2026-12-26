@@ -14,6 +14,9 @@ configuration:
   auto_switch:
     name: Switch pages automatically
     description: Seconds until the next tab opens by itself. 0 turns it off.
+  tab_icons_only:
+    name: Only icons in the tabs
+    description: "Show only the icon of every tab, whatever the page's own setting. Pages without an icon keep their title."
   tab_dashboards:
     name: Dashboards in one tab bar
     description: Dashboards whose pages share one tab bar, in this order. Each must also be listed under Dashboards.

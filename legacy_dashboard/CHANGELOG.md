@@ -175,3 +175,7 @@
 
 - Tabs follow the view's icon and title setting, as in Home Assistant: a view
   with an icon shows only the icon, unless `show_icon_and_title` is on.
+
+## 0.9.3
+
+- `tab_icons_only`: show only the icon of every tab.

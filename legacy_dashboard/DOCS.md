@@ -32,6 +32,10 @@ refreshes the cards when states change.
   waits at least a minute, or two minutes while a light panel is open. It
   follows the tab bar, so use `tab_dashboards` to include several dashboards.
   Restart the app after changing it.
+- `tab_icons_only`: `true` shows only the icon of every tab, also for views with
+  "Show icon and title" on and for the Energy page. Views without an icon keep
+  their title. `false` (default) follows each view's own setting. Restart the
+  app after changing it.
 - `tab_dashboards`: show the views of several dashboards in one tab bar, in
   this order (for example `dashboard-kitchen` then `dashboard-music`). Each
   must also be in `dashboards`. Empty (default): each dashboard shows only its

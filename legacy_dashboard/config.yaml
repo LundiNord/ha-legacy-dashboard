@@ -1,5 +1,5 @@
 name: Legacy Dashboard
-version: "0.9.2"
+version: "0.9.3"
 slug: legacy_dashboard
 description: Serves Home Assistant dashboards as plain HTML for old tablets (iOS 9+, Android 4.4+)
 url: https://github.com/LundiNord/ha-legacy-dashboard
@@ -21,6 +21,7 @@ options:
   appearance: auto
   text_size: 120
   auto_switch: 0
+  tab_icons_only: false
   tab_dashboards: []
 schema:
   dashboards:
@@ -29,5 +30,6 @@ schema:
   appearance: list(auto|sun|dark|light)?
   text_size: int(80,160)?
   auto_switch: int(0,3600)?
+  tab_icons_only: bool?
   tab_dashboards:
     - str?

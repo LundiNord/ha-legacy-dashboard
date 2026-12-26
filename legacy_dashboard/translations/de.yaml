@@ -14,6 +14,9 @@ configuration:
   auto_switch:
     name: Seiten automatisch wechseln
     description: Sekunden, bis sich der nächste Tab von selbst öffnet. 0 schaltet es aus.
+  tab_icons_only:
+    name: Nur Symbole in den Tabs
+    description: "Zeigt bei jedem Tab nur das Symbol, egal was bei der Seite eingestellt ist. Seiten ohne Symbol behalten ihren Titel."
   tab_dashboards:
     name: Dashboards in einer Tableiste
     description: Dashboards, deren Seiten sich eine Tableiste teilen, in dieser Reihenfolge. Jedes muss auch unter Dashboards stehen.
