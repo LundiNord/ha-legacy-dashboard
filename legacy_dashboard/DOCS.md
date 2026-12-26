@@ -25,6 +25,11 @@ refreshes the cards when states change.
 - `text_size`: size of the text in percent, from 80 to 160 (default 120; 100 is
   the size before 0.5.0). Icons and large numbers, such as clocks, keep their
   size. Restart the app after changing it.
+- `auto_switch`: go to the next tab by itself after this many seconds (for
+  example 30). 0 (default) turns it off, and 5 is the shortest. After a touch it
+  waits at least a minute, or two minutes while a light panel is open. It
+  follows the tab bar, so use `tab_dashboards` to include several dashboards.
+  Restart the app after changing it.
 - `tab_dashboards`: show the views of several dashboards in one tab bar, in
   this order (for example `dashboard-kitchen` then `dashboard-music`). Each
   must also be in `dashboards`. Empty (default): each dashboard shows only its

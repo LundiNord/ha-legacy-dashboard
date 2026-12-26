@@ -256,6 +256,40 @@
     location.href = href;
   }, false);
 
+  /* ---- auto_switch: go to the next tab after data-switch seconds ----
+   * A touch pauses it. The last touch is kept in sessionStorage, because every
+   * tab is a new page and opening one by hand should pause it too. */
+  var opened = new Date().getTime(), touched = 0, asking = false;
+  try { touched = parseInt(window.sessionStorage.getItem('touched'), 10) || 0; } catch (e1) {}
+
+  function onTouch() {
+    touched = new Date().getTime();
+    try { window.sessionStorage.setItem('touched', touched); } catch (e2) {}
+  }
+
+  function nextTab() {
+    var tabs = document.querySelectorAll('.tabs a.tab'), i;
+    for (i = 0; i < tabs.length; i++) {
+      if (hasClass(tabs[i], 'sel')) { return tabs.length > 1 ? tabs[(i + 1) % tabs.length] : null; }
+    }
+    return tabs[0] || null; /* a subview has only its Back link */
+  }
+
+  function autoSwitch(every) {
+    var now = new Date().getTime(), a = nextTab();
+    var pause = Math.max(every, more ? 120000 : 60000);
+    if (!a || asking || document.hidden || now - opened < every || (touched <= now && now - touched < pause)) { return; }
+    /* Leave only when the next page will load: a browser error page would stay forever. */
+    asking = true;
+    xhr('GET', '/rev?_=' + now, null, function (status, text) {
+      var m = status === 200 ? parse(text) : null;
+      asking = false;
+      if (!m || !m.ok) { opened = new Date().getTime(); return; }
+      if (touched > now) { return; }
+      location.href = a.getAttribute('href');
+    });
+  }
+
   tick();
   applyMq();
   layoutMasonry();
@@ -263,6 +297,14 @@
   setInterval(tick, 1000);
   if (demo) { return; }
   setInterval(refreshImages, 2000);
+  var switchMs = (parseInt(body.getAttribute('data-switch'), 10) || 0) * 1000;
+  if (switchMs) {
+    document.addEventListener('touchstart', onTouch, true);
+    document.addEventListener('mousedown', onTouch, true);
+    document.addEventListener('keydown', onTouch, true);
+    window.addEventListener('scroll', function () { if (new Date().getTime() - opened > 1000) { onTouch(); } }, false);
+    setInterval(function () { autoSwitch(switchMs); }, 1000);
+  }
   startEvents();
   setInterval(function () {
     var idle = new Date().getTime() - lastSeen;
