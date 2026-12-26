@@ -34,7 +34,7 @@ def views():
         def card(t, **kw):
             return dict({"type": t, "_period": period}, **kw)
         out.append({
-            "title": "Energy", "path": path, "icon": "mdi:lightning-bolt", "type": "sections",
+            "title": "Energy", "path": path, "icon": "mdi:lightning-bolt", "show_icon_and_title": True, "type": "sections",
             "visible": period == "today", "tab_parent": PERIODS[0][2],
             "sections": [
                 {"cards": [card("energy-date-selection"), card("energy-distribution"),

@@ -170,3 +170,8 @@
   such as rain, water, gas and air quality.
 - With `language: en`, sensor values have thousands separators (1,535.76).
 - Tile names that don't fit end in "…".
+
+## 0.9.2
+
+- Tabs follow the view's icon and title setting, as in Home Assistant: a view
+  with an icon shows only the icon, unless `show_icon_and_title` is on.
