@@ -68,6 +68,7 @@ class Hass:
         self.registry = {}
         self.devices = {}
         self.area_names = {}
+        self.floor_names = {}
         self.translations = {}
         self.icons = {}
         self.forecasts = {}
@@ -221,6 +222,12 @@ class Hass:
         self.devices = {d["id"]: d for d in devs}
         areas = await self.call({"type": "config/area_registry/list"})
         self.area_names = {a["area_id"]: a["name"] for a in areas}
+        try:
+            floors = {f["floor_id"]: f["name"] for f in await self.call({"type": "config/floor_registry/list"})}
+        except Exception as e:  # noqa: BLE001 - older Home Assistant has no floors
+            LOG.info("floors: %s", e)
+            floors = {}
+        self.floor_names = {a["area_id"]: floors.get(a.get("floor_id")) for a in areas}  # by area
 
     async def _load_translations(self):
         lang = self.opts.get("language", "en")
