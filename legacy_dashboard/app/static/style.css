@@ -135,6 +135,7 @@ form.err .card, form.err .row { background: #4a1c1a; }
 .tbtns { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; margin-top: 10px; }
 .tbtns form { -webkit-flex: 0 0 56px; flex: 0 0 56px; }
 .tbtn { display: block; width: 56px; height: 48px; border-radius: 14px; background: #252d36; text-align: center; font-size: 26px; }
+.tap > .tbtn { height: 48px; line-height: 48px; }
 .ttarget { -webkit-flex: 1 1 auto; flex: 1 1 auto; text-align: center; font-size: 24px; }
 
 /* heading */
@@ -281,6 +282,7 @@ ha-alert[alert-type="success"] { border-left-color: #66bb6a; background: rgba(10
    that .tap > span uses, which left the text near the bottom. */
 .frow .tap { height: 48px; }
 .tap > .fbtn { height: 48px; line-height: 48px; padding: 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fbtn .ic { vertical-align: top; margin-top: 12px; }
 .fval { -webkit-flex: 0 0 70px; flex: 0 0 70px; text-align: center; font-size: 20px; margin-left: 8px; }
 
 /* picture-elements */
@@ -359,9 +361,13 @@ ha-alert[alert-type="success"] { border-left-color: #66bb6a; background: rgba(10
 .media.has-art { padding-right: 16px; }
 .mart { display: block; width: 100%; max-height: 220px; object-fit: cover; border-radius: 12px; margin-bottom: 10px; }
 .mrow { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
-.mbtns2 { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
+.mrow .mtext { min-width: 0; padding-right: 8px; }
+.mbtns2 { -webkit-flex: none; flex: none; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
 .mbtns2 form { width: auto; margin-left: 6px; }
-.roundbtn { padding-top: 12px; }
+/* ".tap >" because .tap > span sets height: 100%, which squashed the button.
+   A block icon sits exactly in the middle; inline it hangs a little low. */
+.tap > .roundbtn { height: 48px; padding-top: 12px; }
+.roundbtn .ic { display: block; margin: 0 auto; }
 .roundbtn.small { width: 40px; height: 40px; padding-top: 8px; background: #252d36; }
 .msrc { font-size: 12px; color: #6f7883; }
 

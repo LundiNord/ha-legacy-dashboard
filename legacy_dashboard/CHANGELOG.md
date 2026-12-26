@@ -137,3 +137,9 @@
 - New `auto_switch` option: go to the next tab by itself after a number of
   seconds. It pauses after a touch, and stays on the page while the app or Home
   Assistant can't be reached. Off by default.
+
+## 0.7.1
+
+- The play/pause button on media cards is round again with its icon in the
+  middle, the thermostat's − and + buttons have their full height, and icons on
+  tile buttons are centred.
