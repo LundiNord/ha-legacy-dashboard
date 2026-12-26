@@ -162,3 +162,11 @@
   "'dict' object has no attribute 'replace'".
 - The settings have names and explanations in Home Assistant, in English and
   German.
+
+## 0.9.1
+
+- Tile feature `trend-graph`: the small history graph under a sensor.
+- Sensors without an icon of their own get Home Assistant's icon for their kind,
+  such as rain, water, gas and air quality.
+- With `language: en`, sensor values have thousands separators (1,535.76).
+- Tile names that don't fit end in "…".

@@ -357,7 +357,7 @@ HOME = {"title": "Home", "path": "home", "icon": "mdi:home", "type": "sections",
         {"type": "clock", "clock_size": "large"},
         {"type": "weather-forecast", "entity": "weather.home", "forecast_type": "daily", "show_current": True,
          "show_forecast": True},
-        tile("sensor.living_room_temperature", "Inside"),
+        tile("sensor.living_room_temperature", "Inside", features=[{"type": "trend-graph"}]),
         tile("sensor.living_room_humidity", "Humidity"),
         heading("Speaker", "mdi:speaker"),
         tile("media_player.kitchen_speaker", "Kitchen speaker", 12, features=[
