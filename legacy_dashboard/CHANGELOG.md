@@ -145,3 +145,9 @@
   tile buttons are centred.
 - Sensor cards with a graph no longer show an error when the sensor was
   unavailable at some point; the line skips the gap.
+
+## 0.8.0
+
+- Maxi Media Player (`custom:maxi-media-player`): the player with cover,
+  buttons and volume, the choice of player, grouping and volumes per speaker.
+  The media browser, queue and search aren't available.

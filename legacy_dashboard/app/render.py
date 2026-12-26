@@ -153,8 +153,9 @@ def rel_text(seconds):
 class Ctx:
     """One render pass. Collects used entities, actions, images and missing data."""
 
-    def __init__(self, data, dash, view_path):
+    def __init__(self, data, dash, view_path, more=None):
         self.d = data
+        self.more = more  # the entity whose panel is open, or the chosen media player
         self.dash = dash
         self.view_path = view_path
         self.used = set()
@@ -1732,6 +1733,36 @@ def m3_volume_row(ctx, eid, a):
         post_button(ctx, vol(0.05), ctx.icon(None, "mdi:volume-plus"), "fbtn"))
 
 
+def media_buttons(ctx, eid, shuffle=True, repeat=True, prev=True, nxt=True):
+    """Round buttons for what the player supports. Empty while it's off."""
+    a = ctx.attrs(eid)
+    st = ctx.state(eid)
+    sf = int(a.get("supported_features") or 0)
+    target = {"entity_id": eid}
+    btns = []
+    if st not in ("off", "unavailable", "unknown"):
+        if shuffle and sf & MP_SHUFFLE:
+            btns.append(post_button(ctx, {"domain": "media_player", "service": "shuffle_set", "target": target,
+                                          "data": {"shuffle": not a.get("shuffle")}},
+                                    ctx.icon(None, "mdi:shuffle" if a.get("shuffle") else "mdi:shuffle-disabled"),
+                                    "roundbtn small" + (" sel" if a.get("shuffle") else "")))
+        if prev and sf & MP_PREVIOUS:
+            btns.append(post_button(ctx, {"domain": "media_player", "service": "media_previous_track", "target": target},
+                                    ctx.icon(None, "mdi:skip-previous"), "roundbtn small"))
+        btns.append(post_button(ctx, {"domain": "media_player", "service": "media_play_pause", "target": target},
+                                ctx.icon(None, "mdi:pause" if st == "playing" else "mdi:play"), "roundbtn"))
+        if nxt and sf & MP_NEXT:
+            btns.append(post_button(ctx, {"domain": "media_player", "service": "media_next_track", "target": target},
+                                    ctx.icon(None, "mdi:skip-next"), "roundbtn small"))
+        if repeat and sf & MP_REPEAT:
+            rep_next = {"off": "all", "all": "one", "one": "off"}.get(a.get("repeat") or "off", "off")
+            btns.append(post_button(ctx, {"domain": "media_player", "service": "repeat_set", "target": target,
+                                          "data": {"repeat": rep_next}},
+                                    ctx.icon(None, {"one": "mdi:repeat-once", "all": "mdi:repeat"}.get(a.get("repeat"), "mdi:repeat-off")),
+                                    "roundbtn small" + (" sel" if a.get("repeat") in ("one", "all") else "")))
+    return btns
+
+
 def m3_media_card(ctx, cfg):
     """m3-media-card: the playing room's cover, title and controls, plus which rooms play.
 
@@ -1762,7 +1793,6 @@ def m3_media_card(ctx, cfg):
     if cfg.get("hide_when_idle") and st not in ("playing", "paused"):
         return ""
     a = ctx.attrs(eid)
-    sf = int(a.get("supported_features") or 0)
     room = pick.get("name") or cfg.get("name") or ctx.name(eid)
     title = a.get("media_title") or ""
     artist = a.get("media_artist") or a.get("media_album_name") or ""
@@ -1770,28 +1800,7 @@ def m3_media_card(ctx, cfg):
     art = ""
     if a.get("entity_picture") and active:
         art = '<img class="m3art" src="%s" alt="">' % E(ctx.image(a["entity_picture"]))
-    target = {"entity_id": eid}
-    btns = []
-    if st not in ("off", "unavailable", "unknown"):
-        if cfg.get("show_shuffle_repeat") and sf & MP_SHUFFLE:
-            btns.append(post_button(ctx, {"domain": "media_player", "service": "shuffle_set", "target": target,
-                                          "data": {"shuffle": not a.get("shuffle")}},
-                                    ctx.icon(None, "mdi:shuffle" if a.get("shuffle") else "mdi:shuffle-disabled"),
-                                    "roundbtn small" + (" sel" if a.get("shuffle") else "")))
-        if sf & MP_PREVIOUS:
-            btns.append(post_button(ctx, {"domain": "media_player", "service": "media_previous_track", "target": target},
-                                    ctx.icon(None, "mdi:skip-previous"), "roundbtn small"))
-        btns.append(post_button(ctx, {"domain": "media_player", "service": "media_play_pause", "target": target},
-                                ctx.icon(None, "mdi:pause" if st == "playing" else "mdi:play"), "roundbtn"))
-        if sf & MP_NEXT:
-            btns.append(post_button(ctx, {"domain": "media_player", "service": "media_next_track", "target": target},
-                                    ctx.icon(None, "mdi:skip-next"), "roundbtn small"))
-        if cfg.get("show_shuffle_repeat") and sf & MP_REPEAT:
-            rep_next = {"off": "all", "all": "one", "one": "off"}.get(a.get("repeat") or "off", "off")
-            btns.append(post_button(ctx, {"domain": "media_player", "service": "repeat_set", "target": target,
-                                          "data": {"repeat": rep_next}},
-                                    ctx.icon(None, {"one": "mdi:repeat-once", "all": "mdi:repeat"}.get(a.get("repeat"), "mdi:repeat-off")),
-                                    "roundbtn small" + (" sel" if a.get("repeat") in ("one", "all") else "")))
+    btns = media_buttons(ctx, eid, shuffle=cfg.get("show_shuffle_repeat"), repeat=cfg.get("show_shuffle_repeat"))
     head = '<div class="m3head">%s<span class="m3room">%s</span><span class="sec">%s</span></div>' % (
         ctx.icon(eid, pick.get("icon") or cfg.get("icon")), E(room), E(ctx.tstate(eid)))
     if active and title:
@@ -1832,6 +1841,161 @@ def m3_volume_card(ctx, cfg, eid):
         " on" if on else "", icon, E(cfg.get("name") or ctx.name(eid)), E(sub or ""), vol)
 
 
+# --------------------------------------------------------------------------
+# Maxi Media Player (custom:maxi-media-player)
+
+MP_GROUPING = 524288
+MAXI_SECTIONS = {"player", "groups", "grouping", "volumes"}  # the others need Home Assistant's own frontend
+
+
+def maxi_players(ctx, cfg):
+    """The card's players: an integration's, the listed ones, or all except the listed ones."""
+    listed = [e if isinstance(e, str) else (e or {}).get("entity") or (e or {}).get("player") for e in cfg.get("entities") or []]
+    listed = [e for e in listed if e]
+    if not cfg.get("entityPlatform") and not cfg.get("excludeItemsInEntitiesList"):
+        return listed
+    out = []
+    for eid in ctx.d.states:
+        r = ctx.reg(eid)
+        if not eid.startswith("media_player.") or r.get("hidden_by") or r.get("disabled_by"):
+            continue
+        if cfg.get("entityPlatform") and r.get("platform") != cfg["entityPlatform"]:
+            continue
+        if not (cfg.get("excludeItemsInEntitiesList") and eid in listed):
+            out.append(eid)
+    return sorted(out, key=lambda e: ctx.name(e).lower())
+
+
+def maxi_replace(text, pattern, replacement):
+    if not pattern:
+        return text
+    try:
+        return re.sub(pattern, lambda m: replacement or "", text)
+    except re.error:  # valid in JavaScript only
+        return text
+
+
+def maxi_name(ctx, cfg, eid):
+    parts = cfg.get("entityName")
+    out = []
+    for p in parts if isinstance(parts, list) else [parts] if parts else []:
+        kind = p.get("type") if isinstance(p, dict) else "text"
+        r = ctx.reg(eid)
+        if kind == "text":
+            out.append(p.get("text") if isinstance(p, dict) else p)
+        elif kind == "area":
+            out.append(ctx.d.area_names.get(ctx.d.entity_area(eid)))
+        elif kind == "device":
+            dev = ctx.d.devices.get(r.get("device_id")) or {}
+            out.append(dev.get("name_by_user") or dev.get("name"))
+        elif kind == "entity":
+            out.append(r.get("name") or r.get("original_name"))
+    name = " ".join(str(x) for x in out if x) or ctx.name(eid)
+    return maxi_replace(name, cfg.get("entityNameRegexToReplace"), cfg.get("entityNameReplacement")).strip() or ctx.name(eid)
+
+
+def maxi_media_card(ctx, cfg):
+    """Player, player choice, grouping and volumes of the Maxi Media Player card.
+
+    The chosen player is in the page address (like an open light panel), so
+    several of these cards on one view follow the same choice.
+    """
+    players = maxi_players(ctx, cfg)
+    if not players:
+        return '<div class="card note">Maxi Media Player: no players found</div>'
+    chosen = cfg.get("sections")
+    want = set(chosen or MAXI_SECTIONS)
+    if not want & MAXI_SECTIONS:
+        return '<div class="card note">%s isn\'t available on this screen</div>' % E(", ".join(str(s) for s in chosen).capitalize())
+    if ctx.more in players:
+        eid = ctx.more
+    else:
+        eid = cfg.get("entityId") if cfg.get("entityId") in players else None
+        for state in ("playing", "paused"):
+            eid = eid or next((p for p in players if ctx.state(p) == state), None)
+        eid = eid or players[0]
+        lead = (ctx.attrs(eid).get("group_members") or [None])[0]
+        eid = lead if lead in players else eid
+    a = ctx.attrs(eid)
+    st = ctx.state(eid)
+    members = [m for m in a.get("group_members") or [] if m in players or cfg.get("allowGroupMembersOutsideOfEntities")]
+    opt = cfg.get("player") or {}
+    out = [card_title(cfg)]
+    if "player" in want:
+        active = st in ("playing", "paused")
+        if not opt.get("hideEntityName") and not opt.get("hideHeader"):
+            more = len([m for m in members if m != eid])
+            out.append('<div class="m3head">%s<span class="m3room">%s</span><span class="sec">%s</span></div>' % (
+                ctx.icon(eid), E(maxi_name(ctx, cfg, eid) + (" + %d" % more if more else "")), E(ctx.tstate(eid))))
+        if a.get("entity_picture") and active and not (opt.get("artwork") or {}).get("hide"):
+            out.append('<img class="m3art" src="%s" alt="">' % E(ctx.image(a["entity_picture"])))
+        if not opt.get("hideHeader"):
+            title = maxi_replace(str(a.get("media_title") or ""), cfg.get("mediaTitleRegexToReplace"), cfg.get("mediaTitleReplacement"))
+            if active and title:
+                artist = " · ".join(x for x in (a.get("media_artist"), a.get("media_album_name")) if x)
+                out.append('<div class="m3title">%s</div>' % E(title))
+                if artist and not opt.get("hideArtistAlbum"):
+                    out.append('<div class="sec">%s</div>' % E(artist))
+            else:
+                out.append('<div class="m3title idle">%s</div>' % E(opt.get("labelWhenNoMediaIsSelected") or "Nothing playing"))
+        if not opt.get("hideControls"):
+            btns = media_buttons(ctx, eid, not opt.get("hideControlShuffleButton"), not opt.get("hideControlRepeatButton"),
+                                 not opt.get("hideControlPrevTrackButton"), not opt.get("hideControlNextTrackButton"))
+            if st == "off" and int(a.get("supported_features") or 0) & MP_TURN_ON and not opt.get("hideControlPowerButton"):
+                btns = [post_button(ctx, {"domain": "media_player", "service": "turn_on", "target": {"entity_id": eid}},
+                                    ctx.icon(None, "mdi:power"), "roundbtn")]
+            if btns:
+                out.append('<div class="mbtns2 m3btns">%s</div>' % "".join(btns))
+            if not opt.get("hideVolume") and st not in ("off", "unavailable", "unknown"):
+                vol = opt.get("volumeEntityId") or eid
+                out.append(m3_volume_row(ctx, vol, ctx.attrs(vol)))
+    if "groups" in want and len(players) > 1:
+        out.append('<div class="plabel">Players</div><div class="m3rooms">%s</div>' % "".join(
+            wrap_tap(ctx, ("link", ctx.more_href(p)), "%s<span class=\"bn\">%s</span>" % (ctx.icon(p), E(maxi_name(ctx, cfg, p))),
+                     "chip m3c%s%s" % (" on" if ctx.state(p) == "playing" else "", " cur" if p == eid else "")) for p in players))
+    if "grouping" in want:
+        out.append(maxi_grouping(ctx, cfg, eid, players, members))
+    if "volumes" in want and (len(members) > 1 or (chosen and "player" not in want)):
+        rows = []
+        for m in members or [eid]:
+            row = m3_volume_row(ctx, m, ctx.attrs(m))
+            if row:
+                rows.append('<div class="sec">%s</div>%s' % (E(maxi_name(ctx, cfg, m)), row))
+        if rows:
+            out.append('<div class="plabel">Volume</div>%s' % "".join(rows))
+    return '<div class="card m3media m3body">%s</div>' % "".join(out)
+
+
+def maxi_grouping(ctx, cfg, eid, players, members):
+    """Chips that add a player to the chosen one or take it out, and the predefined groups."""
+    def can_group(p):
+        return int(ctx.attrs(p).get("supported_features") or 0) & MP_GROUPING and ctx.state(p) != "unavailable"
+    chips = []
+    for p in players if can_group(eid) else []:
+        if p == eid or not can_group(p):
+            continue
+        joined = p in members
+        act = {"domain": "media_player", "service": "unjoin", "target": {"entity_id": p}} if joined else \
+            {"domain": "media_player", "service": "join", "target": {"entity_id": eid}, "data": {"group_members": [p]}}
+        chips.append(post_button(ctx, act, "%s<span class=\"bn\">%s</span>" % (
+            ctx.icon(None, "mdi:check" if joined else "mdi:plus"), E(maxi_name(ctx, cfg, p))), "chip m3c" + (" on" if joined else "")))
+    for g in cfg.get("predefinedGroups") or []:
+        ents = [e if isinstance(e, str) else (e or {}).get("player") for e in g.get("entities") or []]
+        ents = [e for e in ents if e]
+        if g.get("excludeItemsInEntitiesList"):
+            ents = [p for p in players if p not in ents]
+        tap = None
+        if g.get("tapAction"):
+            tap = resolve_tap(ctx, g, None, "tapAction", "none")
+        elif len(ents) > 1:
+            tap = ("post", ctx.action({"domain": "media_player", "service": "join", "target": {"entity_id": ents[0]},
+                                       "data": {"group_members": ents[1:]}}), "")
+        if tap:
+            chips.append(wrap_tap(ctx, tap, "%s<span class=\"bn\">%s</span>" % (
+                ctx.icon(None, "mdi:speaker-multiple"), E(g.get("name") or "Group")), "chip m3c"))
+    return '<div class="plabel">Play together</div><div class="m3rooms">%s</div>' % "".join(chips) if chips else ""
+
+
 CARDS = {
     "tile": tile_card, "button": button_card, "entities": entities_card, "glance": glance_card,
     "sensor": sensor_card, "entity": entity_card, "heading": heading_card, "markdown": markdown_card,
@@ -1846,7 +2010,7 @@ CARDS = {
     "area": area_card, "history-graph": history_graph_card, "statistics-graph": statistics_graph_card,
     "statistic": statistic_card, "calendar": calendar_card, "logbook": logbook_card, "iframe": iframe_card,
     "custom:m3-chip-buttons-card": m3_chips_card, "custom:m3-heading-card": m3_heading_card,
-    "custom:m3-media-card": m3_media_card,
+    "custom:m3-media-card": m3_media_card, "custom:maxi-media-player": maxi_media_card,
 }
 CARDS.update(energy.CARDS)
 
@@ -1982,7 +2146,7 @@ def card_size(cfg):
     if t in ("history-graph", "statistics-graph"):
         return title + 4
     return {"gauge": 4, "weather-forecast": 4, "calendar": 6, "media-control": 3, "alarm-panel": 4,
-            "conditional": 1, "entity-filter": 2}.get(t, energy.SIZES.get(t, 3))
+            "conditional": 1, "entity-filter": 2, "custom:maxi-media-player": 10}.get(t, energy.SIZES.get(t, 3))
 
 
 def render_view(ctx, view, vid, more=None):
