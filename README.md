@@ -114,6 +114,7 @@ the home screen and keep the screen on while charging (Developer options →
 | `todo-list`, `shopping-list` | Add items, tick them off, clear completed |
 | `gauge` | Arc with `severity` or `segments` colours and `needle` |
 | `history-graph`, `statistics-graph`, `statistic` | Drawn on the server as SVG lines, bars and timelines |
+| `energy-*` | Distribution, usage, solar, gas and water graphs, sources table, devices, and the self-sufficiency, solar consumed and grid neutrality gauges. On your own dashboards they show today; add `energy` to the app's `dashboards` for a page with a choice of period. No Sankey, carbon or compare cards, and no solar forecast |
 | `calendar`, `logbook` | Upcoming events (14 days) and recent entries as lists |
 | `light`, `thermostat`, `alarm-panel`, `media-control` | Simple versions; media control shows the artwork and previous/play/next |
 | `picture`, `picture-entity`, `picture-glance` | Images go through the app; camera snapshots refresh every 10 seconds |

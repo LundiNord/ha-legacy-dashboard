@@ -22,6 +22,7 @@ import aiohttp
 import markdown as md
 from aiohttp import web
 
+import energy
 import render
 
 LOG = logging.getLogger("legacy")
@@ -79,6 +80,7 @@ class Hass:
         self.lovelace = {}
         self.themes = {}
         self.default_theme = ""
+        self.currency = ""
         self.mdi = json.loads((APP_DIR / "mdi.json").read_text())
         self.tz = ZoneInfo(env("TZ") or "UTC")
         self.used = set()
@@ -199,7 +201,9 @@ class Hass:
                              lambda e: asyncio.ensure_future(self._load_registry()))
         await self.subscribe({"type": "subscribe_events", "event_type": "themes_updated"}, self._on_themes)
         try:
-            self.tz = ZoneInfo((await self.call({"type": "get_config"})).get("time_zone") or "UTC")
+            conf = await self.call({"type": "get_config"})
+            self.currency = conf.get("currency") or ""
+            self.tz = ZoneInfo(conf.get("time_zone") or "UTC")
         except Exception as e:  # noqa: BLE001
             LOG.warning("time zone: %s", e)
         states = await self.call({"type": "get_states"})
@@ -244,6 +248,11 @@ class Hass:
         LOG.info("Loaded %d translations, %d entity icons", len(tr), len(icons))
 
     async def _load_lovelace(self, dash):
+        if dash == "energy":
+            # Home Assistant's energy dashboard isn't a Lovelace dashboard: the app has its own.
+            self.lovelace[dash] = {"title": "Energy", "views": energy.views()}
+            self._bump_config()
+            return
         try:
             cfg = await self.call({"type": "lovelace/config", "url_path": dash, "force": True})
         except Exception as e:  # noqa: BLE001
@@ -408,6 +417,19 @@ class Hass:
                                    "start_time": (now - timedelta(days=days)).isoformat(),
                                    "statistic_ids": list(ids), "period": period, "types": list(types)}, timeout=30)
             return res or {}
+        if kind == "energy_prefs":
+            return {"prefs": await self.call({"type": "energy/get_prefs"}),
+                    "info": await self.call({"type": "energy/info"})}
+        if kind == "energy_stats":
+            _, ids, start, end, period = key
+            # The key holds dates: forget the days that are over.
+            for k in [k for k in self.data if k[0] == kind and time.time() - self.data_time.get(k, 0) > 86400]:
+                self.data.pop(k)
+                self.data_time.pop(k, None)
+            res = await self.call({"type": "recorder/statistics_during_period", "start_time": start, "end_time": end,
+                                   "statistic_ids": list(ids), "period": period, "types": ["change"],
+                                   "units": {"energy": "kWh", "volume": "m³"}}, timeout=30)
+            return res or {}
         if kind == "statistic":
             _, sid, period_json, stat_type = key
             msg = {"type": "recorder/statistic_during_period", "statistic_id": sid, "types": [stat_type]}
@@ -508,7 +530,7 @@ class Hass:
 
 def static_version():
     h = hashlib.sha1()
-    for p in sorted((APP_DIR / "static").glob("*")) + [APP_DIR / "render.py"]:
+    for p in sorted((APP_DIR / "static").glob("*")) + sorted(APP_DIR.glob("*.py")):
         h.update(("%s%s" % (p.name, p.stat().st_mtime)).encode())
     return h.hexdigest()[:8]
 

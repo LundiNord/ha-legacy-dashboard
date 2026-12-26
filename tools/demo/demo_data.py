@@ -7,6 +7,8 @@ feeds this to the app's own renderer.
 import math
 from datetime import datetime, timedelta, timezone
 
+import energy
+
 NOW = datetime.now(timezone.utc)
 ALL_FEATURES = 0xFFFFFF  # every optional feature, so all controls show
 
@@ -71,6 +73,11 @@ STATES = {
     "sensor.electricity_price": s(0.24, "Electricity price", 20, unit_of_measurement="€/kWh", icon="mdi:flash"),
     "sensor.energy_today": s(8.6, "Energy today", 1, unit_of_measurement="kWh", device_class="energy",
                              state_class="total_increasing"),
+    "sensor.grid_import": s(4210, "Grid import", 1, unit_of_measurement="kWh", device_class="energy"),
+    "sensor.grid_export": s(2875, "Grid export", 1, unit_of_measurement="kWh", device_class="energy"),
+    "sensor.solar_energy": s(6120, "Solar panels", 1, unit_of_measurement="kWh", device_class="energy"),
+    "sensor.gas_meter": s(812, "Gas meter", 40, unit_of_measurement="m³", device_class="gas"),
+    "sensor.water_meter": s(145, "Water meter", 40, unit_of_measurement="m³", device_class="water"),
     "sensor.solar_power": s(860, "Solar power", 1, unit_of_measurement="W", device_class="power"),
 
     # media
@@ -229,6 +236,70 @@ def statistics(sid, period, days, types):
         rows.append({"start": start.timestamp() * 1000, "change": round(v, 2), "mean": round(v, 2),
                      "min": round(v - 2, 2), "max": round(v + 2, 2), "sum": round(v * (i + 1), 2)})
     return {sid: rows}
+
+
+ENERGY = {
+    "prefs": {
+        "energy_sources": [
+            {"type": "grid", "stat_energy_from": "sensor.grid_import", "stat_energy_to": "sensor.grid_export"},
+            {"type": "solar", "stat_energy_from": "sensor.solar_energy"},
+            {"type": "battery", "name": "Home battery", "stat_energy_from": "sensor.battery_out",
+             "stat_energy_to": "sensor.battery_in"},
+            {"type": "gas", "stat_energy_from": "sensor.gas_meter"},
+            {"type": "water", "stat_energy_from": "sensor.water_meter"}],
+        "device_consumption": [
+            {"stat_consumption": "sensor.heat_pump_energy", "name": "Heat pump"},
+            {"stat_consumption": "sensor.fridge_energy", "name": "Fridge"},
+            {"stat_consumption": "sensor.washer_energy", "name": "Washing machine"},
+            {"stat_consumption": "sensor.office_energy", "name": "Office"}]},
+    "info": {"cost_sensors": {"sensor.grid_import": "sensor.grid_import_cost",
+                              "sensor.grid_export": "sensor.grid_export_compensation",
+                              "sensor.gas_meter": "sensor.gas_meter_cost"}},
+}
+
+
+def energy_hours(day):
+    """24 hours of one made-up day: {statistic: [change, ...]}. The battery holds 6 kWh."""
+    k = day.toordinal()
+    sun = 2.4 + 1.1 * math.sin(k * 1.7)
+    out = {}
+    stored = 1.0
+    for h in range(24):
+        solar = max(0.0, sun * math.sin((h - 6) / 13.0 * math.pi)) if 6 < h < 19 else 0.0
+        heat = 0.35 + 0.15 * math.cos(h / 24.0 * 2 * math.pi)
+        washer = 0.8 if h == 10 + k % 4 else 0.0
+        office = 0.12 if 8 <= h < 17 else 0.02
+        used = heat + washer + office + 0.05 + 0.12 + (0.7 if h in (7, 18, 19, 20) else 0.1)
+        spare = solar - used
+        charge = max(0.0, min(spare, 6 - stored, 2.0))
+        drain = max(0.0, min(-spare, stored, 2.0))
+        stored += charge - drain
+        imp, exp = max(0.0, -spare - drain), max(0.0, spare - charge)
+        gas = 0.22 if h in (6, 7, 19) else 0.03
+        for sid, v in (("grid_import", imp), ("grid_export", exp), ("solar_energy", solar), ("battery_in", charge),
+                       ("battery_out", drain), ("gas_meter", gas), ("water_meter", 0.03 if h in (7, 8, 19, 21) else 0.004),
+                       ("heat_pump_energy", heat), ("fridge_energy", 0.05), ("washer_energy", washer),
+                       ("office_energy", office), ("grid_import_cost", imp * 0.31),
+                       ("grid_export_compensation", exp * 0.08), ("gas_meter_cost", gas * 1.1)):
+            out.setdefault("sensor." + sid, []).append(v)
+    return out
+
+
+def energy_statistics(ids, start, end, period):
+    """Changes per hour, day or month. Today is filled until 21:00, so the demo looks the same whenever it's built."""
+    start, end = datetime.fromisoformat(start), datetime.fromisoformat(end)
+    rows = {sid: {} for sid in ids}
+    day = start
+    while day < end and day <= NOW:
+        hours = energy_hours(day)
+        n = 21 if day.date() == NOW.date() else 24
+        for sid in ids:
+            for h, v in enumerate(hours.get(sid, [])[:n]):
+                at = day + timedelta(hours=h) if period == "hour" else day if period == "day" else day.replace(day=1)
+                rows[sid][at] = rows[sid].get(at, 0.0) + v
+        day += timedelta(days=1)
+    return {sid: [{"start": at.timestamp() * 1000, "change": v} for at, v in sorted(r.items())]
+            for sid, r in rows.items() if r}
 
 
 def logbook(eids):
@@ -483,4 +554,4 @@ MASONRY = {"title": "Masonry", "path": "masonry", "icon": "mdi:view-quilt", "car
     tile("lock.front_door"), {"type": "clock"},
 ]}
 
-DASHBOARD = {"title": "Demo home", "views": [HOME, HOUSEHOLD, CAMERAS, GRAPHS, TOUR, MASONRY]}
+DASHBOARD = {"title": "Demo home", "views": [HOME, HOUSEHOLD, CAMERAS, GRAPHS] + energy.views() + [TOUR, MASONRY]}

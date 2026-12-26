@@ -96,6 +96,35 @@ def bar_chart(series, unit="", height=120):
         fmt_num(max(vals)), u, fmt_num(lo) + u if lo < 0 else "0", svg)
 
 
+def stacked_chart(series, unit="", height=140):
+    """series: [(colour, [value or None, ...]), ...] stacked per period; negative values go down."""
+    n = max((len(v) for _, v in series), default=0)
+    if not n or not any(x for _, v in series for x in v):
+        return '<div class="chart empty">No data for this period yet</div>'
+    ups, downs = [0.0] * n, [0.0] * n
+    boxes = []  # period, from, to, colour
+    for col, v in series:
+        for i, x in enumerate(v):
+            if not x:
+                continue
+            side = ups if x > 0 else downs
+            boxes.append((i, side[i], side[i] + x, col))
+            side[i] += x
+    hi, lo = max(ups), min(downs)
+    slot = float(W) / n
+    y = lambda v: height - (v - lo) / (hi - lo) * height  # noqa: E731
+    rects = ['<rect x="%.1f" y="%.2f" width="%.1f" height="%.2f" fill="%s"/>' % (
+        i * slot + slot * 0.1, min(y(a), y(b)), slot * 0.8, abs(y(a) - y(b)), col) for i, a, b, col in boxes]
+    if lo < 0:
+        rects.append('<line x1="0" x2="%d" y1="%.2f" y2="%.2f" stroke="#6f7883" stroke-width="1" '
+                     'vector-effect="non-scaling-stroke"/>' % (W, y(0), y(0)))
+    svg = '<svg class="csvg" viewBox="0 0 %d %d" preserveAspectRatio="none" style="height:%dpx">%s</svg>' % (
+        W, height, height, "".join(rects))
+    u = (" " + E(unit)) if unit else ""
+    return '<div class="chart"><div class="cax"><span>%s%s</span><span>%s</span></div>%s</div>' % (
+        fmt_num(hi), u, fmt_num(lo) + u if lo < 0 else "0", svg)
+
+
 def timeline(rows, t0, t1):
     """rows: [(name_html, [(start, end, colour, label), ...]), ...] -> HTML bars."""
     span = max(1.0, t1 - t0)

@@ -410,6 +410,29 @@ ha-alert[alert-type="success"] { border-left-color: #66bb6a; background: rgba(10
 .m3vol .ibox { cursor: pointer; }
 .m3vol.on .ibox { background: rgba(92, 157, 255, .18); color: #7fb2ff; }
 
+/* energy */
+.eper { padding: 4px 0; }
+.eper .pill { text-decoration: none; }
+.edist { display: block; width: 100%; max-width: 420px; margin: 0 auto; }
+.edn { fill: #12171c; stroke-width: 2; }
+.edi { fill: #c9ced4; }
+.edv { fill: #e8eaed; font-weight: 600; }
+.edl { fill: #9aa3ad; }
+.edf { fill: none; stroke: #2f3842; stroke-width: 2; }
+.elink { display: block; text-align: center; color: #7fb2ff; font-weight: 600; padding: 10px 0 2px; }
+.egl { white-space: normal; }
+.etab { width: 100%; border-collapse: collapse; font-size: 15px; }
+.etab td { padding: 8px 0; border-bottom: 1px solid #2a313a; }
+.etab .r { text-align: right; white-space: nowrap; padding-left: 10px; }
+.etab .tot td { border-bottom: 0; font-weight: 600; }
+.edot { display: inline-block; width: 10px; height: 10px; border-radius: 5px; margin-right: 8px; }
+.edev { margin-top: 10px; font-size: 14px; }
+.edh { display: -webkit-flex; display: flex; }
+.edname { -webkit-flex: 1 1 auto; flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding-right: 8px; }
+.edh b { font-weight: 600; white-space: nowrap; }
+.edbar { height: 10px; border-radius: 5px; background: #2a313a; margin-top: 4px; overflow: hidden; }
+.edbar span { display: block; height: 10px; }
+
 /* ---- light appearance ----
  * <body class="theme-light"> when the view's Home Assistant theme has a light
  * background (or the appearance option says light). Overrides only colours;
@@ -476,3 +499,12 @@ body.theme-light { background: #eef1f5; color: #111827; }
 .theme-light .roundbtn.sel { color: #c27400; }
 .theme-light .m3rooms .chip.m3c.cur { border-color: #d98500; }
 .theme-light .m3vol.on .ibox { background: rgba(37, 99, 235, .12); color: #2563eb; }
+/* energy */
+.theme-light .edn { fill: #f7f8fa; }
+.theme-light .edi { fill: #4b5563; }
+.theme-light .edv { fill: #111827; }
+.theme-light .edl { fill: #4b5563; }
+.theme-light .edf { stroke: #d5dbe2; }
+.theme-light .elink { color: #2563eb; }
+.theme-light .etab td { border-bottom-color: #e5e7eb; }
+.theme-light .edbar { background: #e5e7eb; }

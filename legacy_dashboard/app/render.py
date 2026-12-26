@@ -14,6 +14,7 @@ import time
 from datetime import datetime, timedelta, timezone
 
 import charts
+import energy
 
 E = html.escape
 
@@ -74,6 +75,7 @@ WEATHER_ICONS = {
 TIMESTAMP_DOMAINS = {"image", "button", "input_button", "scene", "event", "notify", "conversation", "tts", "stt"}
 
 DEFAULT_COLUMNS = {"tile": 6, "button": 3, "sensor": 6, "entity": 6, "light": 6, "gauge": 6}
+DEFAULT_COLUMNS.update(energy.COLUMNS)
 
 # HA's named colours (frontend ha-style), tuned a little for a dark page.
 NAMED_COLORS = {
@@ -1841,6 +1843,7 @@ CARDS = {
     "custom:m3-chip-buttons-card": m3_chips_card, "custom:m3-heading-card": m3_heading_card,
     "custom:m3-media-card": m3_media_card,
 }
+CARDS.update(energy.CARDS)
 
 
 # --------------------------------------------------------------------------
@@ -1974,7 +1977,7 @@ def card_size(cfg):
     if t in ("history-graph", "statistics-graph"):
         return title + 4
     return {"gauge": 4, "weather-forecast": 4, "calendar": 6, "media-control": 3, "alarm-panel": 4,
-            "conditional": 1, "entity-filter": 2}.get(t, 3)
+            "conditional": 1, "entity-filter": 2}.get(t, energy.SIZES.get(t, 3))
 
 
 def render_view(ctx, view, vid, more=None):
@@ -2062,7 +2065,7 @@ def render_tabs(ctx, dash, views, cur, groups=None):
                 continue
             label = E(view.get("title") or "")
             ic = ctx.icon(None, view["icon"]) if view.get("icon") else ""
-            cls = "tab sel" if (gdash == dash and i == cur) else "tab"
+            cls = "tab sel" if (gdash == dash and (i == cur or view_path(view, i) == views[cur].get("tab_parent"))) else "tab"
             tabs.append('<a class="%s" href="/?d=%s&amp;v=%s">%s<span>%s</span></a>' % (
                 cls, E(gdash), E(view_path(view, i)), ic, label if (label or not ic) else ""))
     if len(tabs) < 2:

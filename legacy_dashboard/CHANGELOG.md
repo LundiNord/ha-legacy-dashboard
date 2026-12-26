@@ -123,3 +123,11 @@
 
 - New `text_size` option in percent (80 to 160). The default is 120, so text is
   bigger than before; set 100 for the old size.
+
+## 0.6.0
+
+- Energy page: add `energy` to the `dashboards` option. It uses Home
+  Assistant's energy settings and shows the distribution, usage, solar, gas and
+  water graphs, sources with costs, devices and gauges, for today, yesterday,
+  this week, month or year.
+- The `energy-*` cards also work on your own dashboards, where they show today.
