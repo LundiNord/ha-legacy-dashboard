@@ -257,6 +257,7 @@
   }, false);
 
   /* ---- auto_switch: go to the next tab after data-switch seconds ----
+   * ---- return_to_first_tab: go to the first tab after data-return seconds without a touch ----
    * A touch pauses it. The last touch is kept in sessionStorage, because every
    * tab is a new page and opening one by hand should pause it too. */
   var opened = new Date().getTime(), touched = 0, asking = false;
@@ -279,6 +280,19 @@
     var now = new Date().getTime(), a = nextTab();
     var pause = Math.max(every, more ? 120000 : 60000);
     if (!a || asking || document.hidden || now - opened < every || (touched <= now && now - touched < pause)) { return; }
+    leaveFor(a.getAttribute('href'));
+  }
+
+  function returnHome(after) {
+    var now = new Date().getTime(), nav = document.querySelector('.tabs'), home = nav && nav.getAttribute('data-home');
+    var here = '/?d=' + body.getAttribute('data-d') + '&v=' + body.getAttribute('data-v');
+    if (!home || (home === here && !more) || asking || document.hidden) { return; }
+    if (now - opened < after || (touched <= now && now - touched < after)) { return; }
+    leaveFor(home);
+  }
+
+  function leaveFor(href) {
+    var now = new Date().getTime();
     /* Leave only when the next page will load: a browser error page would stay forever. */
     asking = true;
     xhr('GET', '/rev?_=' + now, null, function (status, text) {
@@ -286,7 +300,7 @@
       asking = false;
       if (!m || !m.ok) { opened = new Date().getTime(); return; }
       if (touched > now) { return; }
-      location.href = a.getAttribute('href');
+      location.href = href;
     });
   }
 
@@ -298,12 +312,14 @@
   if (demo) { return; }
   setInterval(refreshImages, 2000);
   var switchMs = (parseInt(body.getAttribute('data-switch'), 10) || 0) * 1000;
-  if (switchMs) {
+  var returnMs = (parseInt(body.getAttribute('data-return'), 10) || 0) * 1000;
+  if (switchMs || returnMs) {
     document.addEventListener('touchstart', onTouch, true);
     document.addEventListener('mousedown', onTouch, true);
     document.addEventListener('keydown', onTouch, true);
     window.addEventListener('scroll', function () { if (new Date().getTime() - opened > 1000) { onTouch(); } }, false);
-    setInterval(function () { autoSwitch(switchMs); }, 1000);
+    /* Automatic switching reaches the first tab by itself, so it goes first. */
+    setInterval(function () { if (switchMs) { autoSwitch(switchMs); } else { returnHome(returnMs); } }, 1000);
   }
   startEvents();
   setInterval(function () {

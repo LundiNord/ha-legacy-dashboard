@@ -2283,6 +2283,9 @@ def render_tabs(ctx, dash, views, cur, groups=None):
     tabs = []
     if not groups or dash not in [g[0] for g in groups]:
         groups = [(dash, views)]
+    # The first tab, for the return_to_first_tab option. Subviews need it too: they show no tabs.
+    home = next(("/?d=%s&v=%s" % (gdash, view_path(view, i)) for gdash, gviews in groups for i, view in enumerate(gviews or [])
+                 if not view.get("subview") and view.get("visible") is not False), "")
     for gdash, gviews in groups:
         if (views[cur] if views else {}).get("subview"):
             break  # like HA: a subview shows Back and its title, not the tabs
@@ -2313,4 +2316,4 @@ def render_tabs(ctx, dash, views, cur, groups=None):
             E(href), ctx.icon(None, "mdi:arrow-left"), E(view.get("title") or ""))
     if not tabs and not back:
         return ""
-    return '<nav class="tabs">%s%s</nav>' % (back, "".join(tabs))
+    return '<nav class="tabs" data-home="%s">%s%s</nav>' % (E(home), back, "".join(tabs))
