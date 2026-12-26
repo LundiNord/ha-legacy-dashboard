@@ -136,8 +136,8 @@ def timeline(rows, t0, t1):
             if e <= s:
                 continue
             w = (e - s) / span * 100
-            bars.append('<span style="width:%.3f%%;background:%s" title="%s">%s</span>' % (
-                w, col, E(label), E(label) if w > 12 else ""))
+            bars.append('<span style="width:%.3f%%;background:%s%s" title="%s">%s</span>' % (
+                w, col, ";color:#e8eaed" if col in ("#3a434e", "#20262d") else "", E(label), E(label) if w > 12 else ""))
         out.append('<div class="tlrow"><div class="tlname">%s</div><div class="tlbar">%s</div></div>' % (name, "".join(bars)))
     return '<div class="timeline">%s</div>' % "".join(out)
 

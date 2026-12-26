@@ -68,6 +68,7 @@ class Hass:
         self.registry = {}
         self.devices = {}
         self.area_names = {}
+        self.floor_names = {}
         self.translations = {}
         self.icons = {}
         self.forecasts = {}
@@ -221,6 +222,12 @@ class Hass:
         self.devices = {d["id"]: d for d in devs}
         areas = await self.call({"type": "config/area_registry/list"})
         self.area_names = {a["area_id"]: a["name"] for a in areas}
+        try:
+            floors = {f["floor_id"]: f["name"] for f in await self.call({"type": "config/floor_registry/list"})}
+        except Exception as e:  # noqa: BLE001 - older Home Assistant has no floors
+            LOG.info("floors: %s", e)
+            floors = {}
+        self.floor_names = {a["area_id"]: floors.get(a.get("floor_id")) for a in areas}  # by area
 
     async def _load_translations(self):
         lang = self.opts.get("language", "en")
@@ -288,7 +295,7 @@ class Hass:
     def appearance(self, view, dash=None):
         """'light' or 'dark' for a view.
 
-        The appearance option can force one. With 'auto', the view's Home
+        The appearance option can force one, or follow the sun. With 'auto', the view's Home
         Assistant theme decides: a theme with a light background gives the
         light palette. That way an automation that switches view themes by the
         sun (day theme / night theme) switches this page too. No theme: dark.
@@ -296,6 +303,8 @@ class Hass:
         forced = self.opts.get("appearance", "auto")
         if forced in ("light", "dark"):
             return forced
+        if forced == "sun":
+            return "light" if (self.states.get("sun.sun") or {}).get("state") == "above_horizon" else "dark"
         # Dashboards in one tab bar look alike: a view without a theme takes the
         # theme of the first tab dashboard's first view. Otherwise a view
         # without a theme uses Home Assistant's default theme, as in HA.
@@ -335,6 +344,8 @@ class Hass:
 
     def _bump_config(self):
         blob = json.dumps([self.lovelace, self.themes, self.default_theme], sort_keys=True) + static_version() + "%d-%d" % (text_size(self.opts), auto_switch(self.opts))
+        look = self.opts.get("appearance", "auto")
+        blob += "%s-%s" % (look, self.appearance(None) if look == "sun" else "")
         self.config_ver = hashlib.sha1(blob.encode()).hexdigest()[:10]
 
     @staticmethod
@@ -350,6 +361,11 @@ class Hass:
             self.states.pop(eid, None)
         else:
             self.states[eid] = self._slim(new)
+        if eid == "sun.sun" and self.opts.get("appearance") == "sun":
+            before = self.config_ver
+            self._bump_config()
+            if self.config_ver != before:  # sunrise or sunset: open pages reload in the other look
+                self.notify(kind="reload")
         if eid in self.used:
             if eid.startswith("todo."):
                 self.todos.pop(eid, None)

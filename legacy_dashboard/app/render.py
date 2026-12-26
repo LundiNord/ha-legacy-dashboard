@@ -221,10 +221,34 @@ class Ctx:
         return d.astimezone(self.d.tz)
 
     def name(self, eid, override=None):
+        """The entity's name, or a card's own `name`: text, or Home Assistant's
+        list of parts, such as [{type: area}, {type: text, text: "x"}]."""
+        if isinstance(override, (dict, list)):
+            override = self.name_parts(eid, override)
         if override:
             return override
         a = self.attrs(eid)
         return a.get("friendly_name") or eid
+
+    def name_parts(self, eid, items):
+        reg = self.reg(eid)
+        dev = self.d.devices.get(reg.get("device_id")) or {}
+        area = self.d.entity_area(eid)
+        parts = {
+            "entity": reg.get("name") or reg.get("original_name"),
+            "device": dev.get("name_by_user") or dev.get("name"),
+            "area": self.d.area_names.get(area),
+            "floor": self.d.floor_names.get(area),
+        }
+        if not reg:
+            parts["entity"] = self.attrs(eid).get("friendly_name")
+        items = [{"type": "text", "text": i} if isinstance(i, str) else i for i in (items if isinstance(items, list) else [items])]
+        items = [i for i in items if isinstance(i, dict)]
+        # An entity without a name of its own is named after its device.
+        if not parts["entity"] and not any(i.get("type") == "device" for i in items):
+            parts["entity"] = parts["device"]
+        out = [i.get("text") if i.get("type") == "text" else parts.get(i.get("type")) for i in items]
+        return " ".join(str(x) for x in out if x)
 
     def unit(self, eid):
         return self.attrs(eid).get("unit_of_measurement") or ""
@@ -804,7 +828,7 @@ def button_card(ctx, cfg):
             ic = ic.replace('class="ic"', 'class="ic" style="width:%s;height:%s"' % (ih, ih), 1)
         parts.append('<span class="bicon">%s</span>' % ic)
     if cfg.get("show_name", True):
-        nm = cfg.get("name") or (ctx.name(eid) if eid else "")
+        nm = ctx.name(eid, cfg.get("name")) or ""
         parts.append('<span class="nm">%s</span>' % E(nm))
     if cfg.get("show_state") and eid:
         parts.append('<span class="sec">%s</span>' % ctx.state_html(eid))
@@ -839,7 +863,7 @@ def entity_row(ctx, row, state_color=False):
     if rtype in ("button", "call-service") or (rtype is None and "entity" not in row):
         tap = resolve_tap(ctx, row, row.get("entity"), default="toggle")
         inner = '<span class="ricon">%s</span><span class="rname">%s</span><span class="rstate">%s</span>' % (
-            ctx.icon(row.get("entity"), row.get("icon")), E(row.get("name") or ctx.name(row.get("entity"))),
+            ctx.icon(row.get("entity"), row.get("icon")), E(ctx.name(row.get("entity"), row.get("name"))),
             E(row.get("action_name", "Run")))
         return wrap_tap(ctx, tap, inner, "row")
     eid = row.get("entity")
@@ -1016,7 +1040,7 @@ def weather_card(ctx, cfg):
         parts.append(('<div class="wnow"><span class="wicon">%s</span><span class="wtemp">%s<small>%s</small></span>'
                       '<span class="wcond"><b>%s</b><br>%s</span></div>') % (
             ctx.icon(eid, None, st), E(str(a.get("temperature", "–"))), E(unit),
-            E(cfg.get("name") or ctx.tstate(eid)), E(" · ".join(extra))))
+            E(ctx.name(eid, cfg["name"]) if cfg.get("name") else ctx.tstate(eid)), E(" · ".join(extra))))
     if cfg.get("show_forecast", True):
         ftype = cfg.get("forecast_type", "daily")
         fc = ctx.d.forecasts.get((eid, ftype))
@@ -1427,7 +1451,7 @@ def history_graph_card(ctx, cfg):
     names = {}
     for e in ents:
         if isinstance(e, dict) and e.get("entity") and e.get("name"):
-            names[e["entity"]] = e["name"]
+            names[e["entity"]] = ctx.name(e["entity"], e["name"])
     eids = entity_ids(ents)
     series = history_series(ctx, eids, hours)
     now = ctx.now.timestamp()
@@ -1626,7 +1650,7 @@ def logbook_card(ctx, cfg):
         d = datetime.fromtimestamp(float(r.get("when") or 0), timezone.utc)
         out.append('<div class="row"><span class="ricon">%s</span><span class="rname">%s <span class="lbmsg">%s</span>'
                    '<span class="rsec">%s</span></span></div>' % (
-                       ctx.icon(eid, None, r.get("state")), E(r.get("name") or ctx.name(eid)), E(msg), ctx.rel_html(d)))
+                       ctx.icon(eid, None, r.get("state")), E(ctx.name(eid, r.get("name"))), E(msg), ctx.rel_html(d)))
     if not out:
         out.append('<div class="row empty">Nothing in the last %g hours</div>' % hours)
     return '<div class="card entities">%s%s</div>' % (card_title(cfg), "".join(out))
@@ -1692,7 +1716,7 @@ def m3_chip(ctx, b):
     parts = []
     if b.get("show_icon", True) and (b.get("icon") or eid):
         parts.append(ctx.icon(eid, b.get("icon")))
-    name = b.get("name") or (ctx.name(eid) if eid else "")
+    name = ctx.name(eid, b.get("name")) or ""
     if name:
         parts.append('<span class="bn">%s</span>' % E(name))
     if b.get("show_state", True) and eid:
@@ -1793,7 +1817,7 @@ def m3_media_card(ctx, cfg):
     if cfg.get("hide_when_idle") and st not in ("playing", "paused"):
         return ""
     a = ctx.attrs(eid)
-    room = pick.get("name") or cfg.get("name") or ctx.name(eid)
+    room = ctx.name(eid, pick.get("name") or cfg.get("name"))
     title = a.get("media_title") or ""
     artist = a.get("media_artist") or a.get("media_album_name") or ""
     active = st in ("playing", "paused")
@@ -1816,7 +1840,7 @@ def m3_media_card(ctx, cfg):
             on = pst in ("playing", "paused")
             chips.append('<span class="chip m3c%s%s">%s<span class="bn">%s</span></span>' % (
                 " on" if pst == "playing" else "", " cur" if p["entity"] == eid and on else "",
-                ctx.icon(p["entity"], p.get("icon")), E(p.get("name") or ctx.name(p["entity"]))))
+                ctx.icon(p["entity"], p.get("icon")), E(ctx.name(p["entity"], p.get("name")))))
         rooms = '<div class="m3rooms">%s</div>' % "".join(chips)
     return '<div class="card m3media%s">%s%s<div class="m3body">%s<div class="mbtns2 m3btns">%s</div>%s</div>%s</div>' % (
         " has-art" if art else "", head, art, text, "".join(btns), vol, rooms)
@@ -1838,7 +1862,7 @@ def m3_volume_card(ctx, cfg, eid):
     vol = m3_volume_row(ctx, eid, a) if on else ""
     return ('<div class="card tile m3vol%s"><div class="trow">%s<div class="tbody"><span class="txt">'
             '<span class="nm">%s</span><span class="sec">%s</span></span></div></div>%s</div>') % (
-        " on" if on else "", icon, E(cfg.get("name") or ctx.name(eid)), E(sub or ""), vol)
+        " on" if on else "", icon, E(ctx.name(eid, cfg.get("name"))), E(sub or ""), vol)
 
 
 # --------------------------------------------------------------------------
@@ -1876,21 +1900,7 @@ def maxi_replace(text, pattern, replacement):
 
 
 def maxi_name(ctx, cfg, eid):
-    parts = cfg.get("entityName")
-    out = []
-    for p in parts if isinstance(parts, list) else [parts] if parts else []:
-        kind = p.get("type") if isinstance(p, dict) else "text"
-        r = ctx.reg(eid)
-        if kind == "text":
-            out.append(p.get("text") if isinstance(p, dict) else p)
-        elif kind == "area":
-            out.append(ctx.d.area_names.get(ctx.d.entity_area(eid)))
-        elif kind == "device":
-            dev = ctx.d.devices.get(r.get("device_id")) or {}
-            out.append(dev.get("name_by_user") or dev.get("name"))
-        elif kind == "entity":
-            out.append(r.get("name") or r.get("original_name"))
-    name = " ".join(str(x) for x in out if x) or ctx.name(eid)
+    name = str(ctx.name(eid, cfg.get("entityName")))
     return maxi_replace(name, cfg.get("entityNameRegexToReplace"), cfg.get("entityNameReplacement")).strip() or ctx.name(eid)
 
 

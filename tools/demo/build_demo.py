@@ -42,6 +42,7 @@ class DemoHass(server.Hass):
         self.states = D.STATES
         self.registry = {eid: dict(r, entity_id=eid) for eid, r in D.REGISTRY.items()}
         self.area_names = dict(D.AREAS)
+        self.floor_names = {}
         self.translations = json.loads((HERE / "translations.json").read_text())
         self.lovelace = {DASH: D.DASHBOARD}
         self.connected = True
