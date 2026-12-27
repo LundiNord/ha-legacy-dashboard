@@ -18,7 +18,15 @@ DASHBOARD = {"title": "Home", "views": [
     {"title": "Second", "path": "second", "icon": "mdi:music", "show_icon_and_title": True, "cards": [
         {"type": "tile", "entity": "sensor.outdoor_temperature"}]},
     {"title": "Third", "path": "third", "cards": [{"type": "markdown", "content": "Hello"}]},
+    {"title": "Live", "path": "live", "subview": True, "sections": [
+        {"cards": [{"type": "markdown", "content": "{{ now() }}"}]},
+        {"cards": [{"type": "tile", "entity": "light.garden", "name": "Only while on"}],
+         "visibility": [{"condition": "state", "entity": "light.garden", "state": "on"}]}]},
 ]}
+
+connections = set()
+subscriptions = {}  # event type -> (connection, id)
+templates = 0
 
 
 def answer(msg):
@@ -41,11 +49,36 @@ async def websocket(request):
     await ws.send_json({"type": "auth_required"})
     await ws.receive_json()
     await ws.send_json({"type": "auth_ok", "ha_version": "test"})
+    connections.add(ws)
     async for m in ws:
         if m.type == WSMsgType.TEXT:
             msg = json.loads(m.data)
             await ws.send_json({"id": msg["id"], "type": "result", "success": True, "result": answer(msg)})
+            if msg["type"] == "subscribe_events":
+                subscriptions[msg["event_type"]] = (ws, msg["id"])
+            if msg["type"] == "render_template":
+                global templates
+                templates += 1
+                await ws.send_json({"id": msg["id"], "type": "event", "event": {"result": "Rendered %d times" % templates}})
+    connections.discard(ws)
     return ws
+
+
+async def disconnect(request):
+    """Drop every connection, as a restart of Home Assistant does."""
+    for ws in list(connections):
+        await ws.close()
+    return web.Response(text="done")
+
+
+async def change(request):
+    """/change?entity=light.garden&state=on"""
+    eid, state = request.query["entity"], request.query["state"]
+    D.STATES[eid]["state"] = state
+    ws, mid = subscriptions["state_changed"]
+    await ws.send_json({"id": mid, "type": "event", "event": {"data": {"entity_id": eid, "new_state": {
+        "state": state, "attributes": D.STATES[eid]["attributes"]}}}})
+    return web.Response(text="done")
 
 
 async def ready(request):
@@ -56,4 +89,6 @@ if __name__ == "__main__":
     app = web.Application()
     app.router.add_get("/", ready)
     app.router.add_get("/ws", websocket)
+    app.router.add_get("/disconnect", disconnect)
+    app.router.add_get("/change", change)
     web.run_app(app, host="127.0.0.1", port=int(sys.argv[1]), print=None)

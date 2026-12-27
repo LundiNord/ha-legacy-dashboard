@@ -8,7 +8,11 @@ squashed, and lines keep their width with vector-effect.
 import html
 import math
 
-E = html.escape
+
+def E(value):
+    """Escaped text. Settings can also hold a number (a title of 2026) or nothing."""
+    return "" if value is None else html.escape(str(value))
+
 
 # Home Assistant's history colours, roughly.
 PALETTE = ["#44739e", "#e6a23c", "#26a69a", "#ab47bc", "#ef5350", "#7e57c2", "#9ccc65", "#29b6f6",

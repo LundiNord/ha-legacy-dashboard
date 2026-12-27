@@ -127,8 +127,8 @@ the home screen and keep the screen on while charging (Developer options →
 
 Views of type `sections`, `masonry` and `panel` are supported, including view
 badges, tabs and subviews. Masonry views place cards in columns like Home
-Assistant. Card and section `visibility` conditions based on states and screen
-size work; user conditions are treated as visible. Entity states
+Assistant. Card and section `visibility` conditions based on states, attributes and
+screen size work; user, time and location conditions are treated as visible. Entity states
 are translated with Home Assistant's own translations, and icons come from
 Material Design Icons (bundled).
 

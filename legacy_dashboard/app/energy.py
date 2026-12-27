@@ -5,12 +5,11 @@ the numbers from its long-term statistics, so they match Home Assistant's own
 energy dashboard and need no setup here. Put `energy` in the `dashboards`
 option for a ready-made page, or use the energy-* cards on any dashboard.
 """
-import html
 from datetime import datetime, timedelta, timezone
 
 import charts
 
-E = html.escape
+E = charts.E
 
 # Home Assistant's energy colours.
 GRID, RETURN, SOLAR = "#488fc2", "#8353d1", "#ff9800"

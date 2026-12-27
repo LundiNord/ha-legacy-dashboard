@@ -158,6 +158,11 @@
         if (r.ver !== ver) { location.reload(); return; }
         rev = r.rev;
         setOffline(!r.ok);
+        /* A section whose condition ended: its cards are no longer sent. */
+        var shown = document.querySelectorAll('.cw[id]');
+        for (var i = 0; i < shown.length; i++) {
+          if (!r.cards.hasOwnProperty(shown[i].id)) { location.reload(); return; }
+        }
         var active = document.activeElement;
         for (var id in r.cards) {
           if (!r.cards.hasOwnProperty(id)) { continue; }
@@ -327,6 +332,12 @@
     if (!es || idle > 60000) { poll(); }
     if (es && idle > 90000) { es.close(); startEvents(); }
   }, es ? 30000 : 5000);
-  /* A full reload every 6 hours keeps old WebViews from leaking memory. */
-  setTimeout(function () { location.reload(); }, 6 * 3600 * 1000);
+  /* A full reload every 6 hours keeps old WebViews from leaking memory. While the
+   * app doesn't answer it waits: a browser error page would stay forever. */
+  function freshPage() {
+    xhr('GET', '/rev?_=' + new Date().getTime(), null, function (status) {
+      if (status === 200) { location.reload(); } else { setTimeout(freshPage, 60000); }
+    });
+  }
+  setTimeout(freshPage, 6 * 3600 * 1000);
 })();

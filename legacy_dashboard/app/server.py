@@ -167,6 +167,9 @@ class Hass:
                 raise RuntimeError("auth failed: %s" % res.get("message"))
             LOG.info("Connected to Home Assistant %s", res.get("ha_version"))
             self._ws = ws
+            # Subscriptions ended with the old connection, and changes since then were missed: ask again.
+            self.templates.clear()
+            self.todos.clear()
             reader = asyncio.ensure_future(self._read(ws))
             try:
                 await self._load_all()
@@ -456,7 +459,7 @@ class Hass:
             return (res or {}).get(stat_type)
         if kind == "calendar":
             _, eids, days = key
-            start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+            start = now.astimezone(self.tz).replace(hour=0, minute=0, second=0, microsecond=0)
             end = start + timedelta(days=days)
             events = []
             for eid in eids:

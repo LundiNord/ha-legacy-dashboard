@@ -17,7 +17,7 @@ from datetime import datetime, timedelta, timezone
 import charts
 import energy
 
-E = html.escape
+E = charts.E
 
 TOGGLE_DOMAINS = {"light", "switch", "fan", "input_boolean", "automation", "group",
                   "humidifier", "siren", "cover", "valve"}
@@ -214,8 +214,11 @@ class Ctx:
         return aid
 
     def image(self, path):
+        if isinstance(path, dict):  # a picture chosen in Home Assistant's editor
+            path = path.get("media_content_id")
         if not path:
             return ""
+        path = re.sub(r"^media-source://image_upload/([^/?#]+)$", r"/api/image/serve/\1/original", str(path))
         if path.startswith("http://") or path.startswith("https://"):
             return path
         iid = h12(path)
@@ -244,7 +247,7 @@ class Ctx:
         if isinstance(override, (dict, list)):
             override = self.name_parts(eid, override)
         if override:
-            return override
+            return str(override)
         a = self.attrs(eid)
         return a.get("friendly_name") or eid
 
@@ -419,11 +422,11 @@ def battery_icon(state):
     """Battery icon that shows the level, like Home Assistant's."""
     try:
         level = float(state)
-    except (TypeError, ValueError):
+        tens = int(round(level / 10.0)) * 10
+    except (TypeError, ValueError, OverflowError):  # also "nan" and "inf"
         return "battery-unknown"
     if level <= 5:
         return "battery-alert-variant-outline"
-    tens = int(round(level / 10.0)) * 10
     return "battery" if tens >= 100 else "battery-%d" % max(10, tens)
 
 
@@ -508,43 +511,57 @@ def post_button(ctx, act, inner, cls, confirm=""):
 # Conditions
 
 
-def check_conditions(ctx, conds):
-    for c in conds or []:
-        if not check_condition(ctx, c):
-            return False
-    return True
+def check_conditions(ctx, conds, eid=None):
+    """Whether all conditions hold. A condition without an entity is about eid, the card's own entity."""
+    conds = [conds] if isinstance(conds, dict) else conds
+    return all(check_condition(ctx, c, eid) for c in conds or [])
 
 
-def check_condition(ctx, c):
-    ctype = c.get("condition") or ("state" if "entity" in c else None)
-    if ctype in ("state", None):
-        if "entity" not in c:
+def other_state(ctx, value):
+    """The state of the entity that a condition names instead of a fixed value, or None."""
+    if isinstance(value, str) and re.match(r"^\w+\.\w+$", value) and ctx.d.states.get(value):
+        return ctx.state(value)
+    return None
+
+
+def as_number(value):
+    try:
+        v = float(value)
+    except (TypeError, ValueError):
+        return None
+    return v if not math.isnan(v) else None
+
+
+def check_condition(ctx, c, own=None):
+    """As in Home Assistant's validate-condition.ts."""
+    ctype = c.get("condition") or "state"
+    if ctype in ("and", "or", "not"):
+        conds = c.get("conditions")
+        if conds is None:
             return True
-        s = ctx.state(c["entity"])
-        if "state" in c:
-            want = c["state"] if isinstance(c["state"], list) else [c["state"]]
-            return s in [str(w) for w in want]
-        if "state_not" in c:
-            want = c["state_not"] if isinstance(c["state_not"], list) else [c["state_not"]]
-            return s not in [str(w) for w in want]
-        return True
+        if ctype == "and":
+            return check_conditions(ctx, conds, own)
+        met = any(check_condition(ctx, x, own) for x in ([conds] if isinstance(conds, dict) else conds))
+        return met if ctype == "or" else not met
+    if ctype not in ("state", "numeric_state"):
+        return True  # screen, user, location, time: can't judge here, so show the card
+    eid = c.get("entity_id") or c.get("entity") or own
+    if isinstance(eid, list):
+        return all(check_condition(ctx, dict(c, entity_id=e), own) for e in eid)
+    st = ctx.st(eid)
+    value = (st["attributes"].get(c["attribute"]) if c.get("attribute") else st["state"]) if st else None
     if ctype == "numeric_state":
-        try:
-            v = float(ctx.state(c["entity"]))
-        except (TypeError, ValueError, KeyError):
+        v = as_number(value)
+        if v is None:
             return False
-        if "above" in c and not v > float(c["above"]):
-            return False
-        if "below" in c and not v < float(c["below"]):
-            return False
-        return True
-    if ctype == "and":
-        return check_conditions(ctx, c.get("conditions"))
-    if ctype == "or":
-        return any(check_condition(ctx, x) for x in c.get("conditions") or [])
-    if ctype == "not":
-        return not check_conditions(ctx, c.get("conditions"))
-    return True  # screen, user, location: can't judge here, so show the card
+        above, below = (as_number(other_state(ctx, c.get(k)) or c.get(k)) for k in ("above", "below"))
+        return (above is None or v > above) and (below is None or v < below)
+    want = c.get("state") if c.get("state") is not None else c.get("state_not")
+    if want is None:
+        return False
+    want = want if isinstance(want, list) else [want]
+    names = [str(w) for w in want] + [s for s in (other_state(ctx, w) for w in want) if s is not None]
+    return (("unknown" if value is None else str(value)) in names) == (c.get("state") is not None)
 
 
 # --------------------------------------------------------------------------
@@ -555,18 +572,15 @@ def card_html(ctx, cfg):
     """Render one card to HTML ('' when it should not show)."""
     if not isinstance(cfg, dict):
         return ""
-    if cfg.get("visibility") and not check_conditions(ctx, cfg["visibility"]):
-        return ""
     t = cfg.get("type", "")
-    fn = CARDS.get(t)
-    if fn:
-        try:
-            out = fn(ctx, cfg)
-        except Exception as e:  # one broken card must not break the page
-            out = '<div class="card note">%s: %s</div>' % (E(t), E(str(e)))
-    else:
-        out = fallback_card(ctx, cfg)
-    mq = screen_query(cfg.get("visibility"))
+    mq = ""
+    try:
+        if cfg.get("visibility") and not check_conditions(ctx, cfg["visibility"], cfg.get("entity")):
+            return ""
+        mq = screen_query(cfg.get("visibility"))
+        out = CARDS.get(t, fallback_card)(ctx, cfg)
+    except Exception as e:  # one broken card must not break the page
+        out = '<div class="card note">%s: %s</div>' % (E(t), E(e))
     if mq and out:
         out = '<div class="mq" data-mq="%s">%s</div>' % (E(mq), out)
     return out
@@ -1014,7 +1028,7 @@ def badge(ctx, b):
     if isinstance(b, str):
         b = {"entity": b}
     eid = b.get("entity")
-    if b.get("visibility") and not check_conditions(ctx, b["visibility"]):
+    if b.get("visibility") and not check_conditions(ctx, b["visibility"], eid):
         return ""
     parts = []
     if b.get("show_icon", True):
@@ -1037,7 +1051,7 @@ def heading_card(ctx, cfg):
 
 
 def markdown_card(ctx, cfg):
-    content = cfg.get("content", "")
+    content = str(cfg.get("content") or "")
     if "{{" in content or "{%" in content:
         rendered = ctx.d.templates.get(content)
         if rendered is None:
@@ -1091,7 +1105,7 @@ def weather_card(ctx, cfg):
             extra.append("%s %s wind" % (a["wind_speed"], a.get("wind_speed_unit", "")))
         parts.append(('<div class="wnow"><span class="wicon">%s</span><span class="wtemp">%s<small>%s</small></span>'
                       '<span class="wcond"><b>%s</b><br>%s</span></div>') % (
-            ctx.icon(eid, None, st), E(str(a.get("temperature", "–"))), E(unit),
+            ctx.icon(eid, None, st), E("–" if a.get("temperature") is None else a["temperature"]), E(unit),
             E(ctx.name(eid, cfg["name"]) if cfg.get("name") else ctx.tstate(eid)), E(" · ".join(extra))))
     if cfg.get("show_forecast", True):
         ftype = cfg.get("forecast_type", "daily")
@@ -1110,7 +1124,7 @@ def weather_card(ctx, cfg):
             items.append(('<div class="fday"><span class="fl">%s</span>%s<span class="fhi">%s°</span>'
                           '<span class="flo">%s</span></div>') % (
                 label, ctx.icon(None, "mdi:" + WEATHER_ICONS.get(f.get("condition"), "weather-cloudy")),
-                E(str(round(f.get("temperature", 0)))), (E(str(round(lo))) + "°") if lo is not None else "&nbsp;"))
+                E(round(f["temperature"]) if f.get("temperature") is not None else "–"), (E(str(round(lo))) + "°") if lo is not None else "&nbsp;"))
         parts.append('<div class="fc">%s</div>' % "".join(items))
     return '<div class="card weather">%s</div>' % "".join(parts)
 
@@ -1132,14 +1146,17 @@ def thermostat_card(ctx, cfg):
     step = float(a.get("target_temp_step") or 0.5)
     btns = ""
     if target is not None:
-        def setp(v):
-            return {"domain": "climate", "service": "set_temperature", "data": {"temperature": v}, "target": {"entity_id": eid}}
+        # The server adds the step at the moment of the tap, so quick taps add up.
+        def change(by):
+            return {"domain": "climate", "service": "set_temperature", "target": {"entity_id": eid},
+                    "delta": {"field": "temperature", "step": by, "attr": "temperature",
+                              "min": a.get("min_temp"), "max": a.get("max_temp")}}
         btns = '<div class="tbtns">%s<span class="ttarget">%s°</span>%s</div>' % (
-            post_button(ctx, setp(round(float(target) - step, 1)), "−", "tbtn"),
-            E(str(target)), post_button(ctx, setp(round(float(target) + step, 1)), "+", "tbtn"))
+            post_button(ctx, change(-step), "−", "tbtn"),
+            E(str(target)), post_button(ctx, change(step), "+", "tbtn"))
     return ('<div class="card thermo"><div class="ctitle">%s</div><div class="sval">%s°</div>'
             '<div class="sec">%s</div>%s</div>') % (E(ctx.name(eid, cfg.get("name"))),
-                                                    E(str(a.get("current_temperature", "–"))), E(ctx.tstate(eid)), btns)
+                                                    E("–" if a.get("current_temperature") is None else a["current_temperature"]), E(ctx.tstate(eid)), btns)
 
 
 def gauge_color(value):
@@ -1157,9 +1174,11 @@ def gauge_color(value):
 
 def gauge_card(ctx, cfg):
     eid = cfg.get("entity")
-    lo, hi = float(cfg.get("min", 0)), float(cfg.get("max", 100))
+    lo, hi = (float(d if cfg.get(k) is None else cfg[k]) for k, d in (("min", 0), ("max", 100)))
     try:
         v = float(ctx.attrs(eid).get(cfg["attribute"]) if cfg.get("attribute") else ctx.state(eid))
+        if not math.isfinite(v):
+            raise ValueError("no value")
         pct = max(0.0, min(1.0, (v - lo) / (hi - lo)))
     except (TypeError, ValueError, ZeroDivisionError):
         v, pct = None, None
@@ -1292,7 +1311,7 @@ def entity_img(ctx, eid, image=None):
 
 
 def picture_card(ctx, cfg):
-    src = ctx.image(cfg.get("image", ""))
+    src = ctx.image(ctx.attrs(cfg["image_entity"]).get("entity_picture") if cfg.get("image_entity") else cfg.get("image"))
     tap = resolve_tap(ctx, cfg, None, default="none") if cfg.get("tap_action") else None
     return wrap_tap(ctx, tap, '<img src="%s" alt="">' % E(src), "card picture")
 
@@ -1340,30 +1359,44 @@ def conditional_card(ctx, cfg):
     return ""
 
 
+def state_filter(st, f):
+    """One state_filter of an entity-filter card, as in Home Assistant's evaluate-filter.ts."""
+    f = f if isinstance(f, dict) else {"value": f}
+    op, want = f.get("operator") or "==", f.get("value")
+    have = st["attributes"].get(f["attribute"]) if f.get("attribute") else st["state"]
+    if op in ("in", "not in"):
+        want = [str(w) for w in want] if isinstance(want, list) else str(want)
+        return (str(have) in want) == (op == "in")
+    if op == "regex":
+        return bool(re.search(str(want), str(have)))
+    if have is None:
+        return op == "!="
+    a, b = as_number(have), as_number(want)
+    if a is None or b is None:
+        a, b = str(have), str(want)
+    return {"==": a == b, "!=": a != b, "<": a < b, "<=": a <= b, ">": a > b, ">=": a >= b}.get(op, False)
+
+
 def entity_filter_card(ctx, cfg):
-    sf = cfg.get("state_filter") or []
     keep = []
     for e in cfg.get("entities") or []:
         eid = e if isinstance(e, str) else e.get("entity")
-        s = ctx.state(eid)
-        ok = True
-        if sf:
-            ok = False
-            for f in sf:
-                if isinstance(f, dict):
-                    if f.get("operator", "==") == "!=" and s != str(f.get("value")):
-                        ok = True
-                    elif str(f.get("value")) == s:
-                        ok = True
-                elif str(f) == s:
-                    ok = True
-        if cfg.get("conditions"):
-            ok = check_conditions(ctx, [dict(c, entity=eid) for c in cfg["conditions"]])
+        own = e if isinstance(e, dict) else {}
+        st = ctx.st(eid)
+        if not st:
+            continue
+        filters = own.get("state_filter")
+        conds = None if filters else own.get("conditions") or cfg.get("conditions")
+        if conds:
+            ok = check_conditions(ctx, conds, eid)
+        else:
+            filters = filters or cfg.get("state_filter")
+            ok = not filters or any(state_filter(st, f) for f in filters)
         if ok:
             keep.append(e)
     if not keep and cfg.get("show_empty") is False:
         return ""
-    sub = dict(cfg.get("card") or {"type": "entities"})
+    sub = dict({"type": "entities"}, **(cfg.get("card") or {}))
     sub["entities"] = keep
     return card_html(ctx, sub)
 
@@ -1727,7 +1760,8 @@ def calendar_card(ctx, cfg):
             if end:
                 e2 = ctx.local(end)
                 when += "–%02d:%02d" % (e2.hour, e2.minute)
-        if day < today and not (end and (end.date() if all_day else ctx.local(end).date()) > today):
+        # An event from an earlier day shows while it goes on. The end of an all-day event is the day after it.
+        if day < today and not (end and (end.date() > today if all_day else end > ctx.now)):
             continue
         items.append((max(day, today), 0 if all_day else 1, when, ev))
     items.sort(key=lambda x: (x[0], x[1], x[2]))
@@ -1831,7 +1865,7 @@ def m3_rgb(name):
 
 def m3_chip(ctx, b):
     eid = b.get("entity")
-    if b.get("visibility") and not check_conditions(ctx, b["visibility"]):
+    if b.get("visibility") and not check_conditions(ctx, b["visibility"], eid):
         return ""
     st = ctx.state(eid) if eid else None
     rgb = None

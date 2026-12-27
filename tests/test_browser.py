@@ -5,7 +5,9 @@ The browser's clock is moved forward by hand, so waiting a minute takes no time.
 import os
 
 import pytest
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
+
+from conftest import get
 
 
 @pytest.fixture(scope="module")
@@ -88,3 +90,35 @@ def test_player_buttons_are_round(serve, ipad):
     assert len(buttons) >= 3
     for b in buttons:
         assert abs(b["width"] - b["height"]) < 1 and b["radius"] >= b["width"] / 2 - 1 and b["off"] <= 1.5, b
+
+
+def test_a_section_leaves_when_its_condition_ends(serve, ipad, home_assistant):
+    change = "http://127.0.0.1:%d/change?entity=light.garden&state=" % home_assistant
+    ipad.goto(serve() + "/?d=home&v=live")
+    section = ipad.get_by_text("Only while on")
+    expect(section).to_have_count(0)
+    get(change + "on")
+    expect(section).to_have_count(1)
+    get(change + "off")
+    expect(section).to_have_count(0)
+
+
+def test_templates_update_after_home_assistant_restarts(serve, ipad, home_assistant):
+    ipad.goto(serve() + "/?d=home&v=live")
+    before = ipad.locator(".md").inner_text()
+    get("http://127.0.0.1:%d/disconnect" % home_assistant)
+    expect(ipad.locator(".md")).not_to_have_text(before, timeout=10000)
+    expect(ipad.locator(".md")).to_contain_text("Rendered")
+
+
+def test_no_reload_while_the_app_is_down(serve, ipad):
+    """Every six hours the page reloads, but never into a browser error page."""
+    ipad.goto(serve() + "/")
+    ipad.route("**/*", lambda route: route.abort())
+    wait(ipad, 6 * 3600 + 5)
+    assert ipad.url.startswith("http") and ipad.locator("#view").count() == 1
+    ipad.unroute("**/*")
+    ipad.evaluate("window.old = true")
+    wait(ipad, 120)
+    ipad.wait_for_load_state()
+    assert not ipad.evaluate("window.old")
