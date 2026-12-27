@@ -227,3 +227,10 @@
 - Titles and names that are numbers, and empty gauge limits or forecast
   temperatures, no longer turn the card into an error.
 - The page's regular reload waits while the app is down.
+
+## 0.11.2
+
+- The volume buttons change the volume by 2% instead of 5%. Maxi Media Player's
+  `volumeStepSize` is followed, and `step` of a tile's volume buttons as before.
+- Quick taps on the volume buttons all count, also when the speaker is slow to
+  report its new volume.
