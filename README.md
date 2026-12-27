@@ -128,8 +128,8 @@ the home screen and keep the screen on while charging (Developer options →
 
 Views of type `sections`, `masonry` and `panel` are supported, including view
 badges, tabs and subviews. Masonry views place cards in columns like Home
-Assistant. Card and section `visibility` conditions based on states and screen
-size work; user conditions are treated as visible. Entity states
+Assistant. Card and section `visibility` conditions based on states, attributes and
+screen size work; user, time and location conditions are treated as visible. Entity states
 are translated with Home Assistant's own translations, and icons come from
 Material Design Icons (bundled).
 
@@ -180,6 +180,14 @@ The app is plain Python (aiohttp) with no build step:
 - `tools/build_icons.py`: regenerates the bundled icon map from `@mdi/js`
 - `tools/demo/`: the demo site. `build_demo.py` renders the sample dashboard in
   `demo_data.py` to static pages; a GitHub Action publishes it on every push
+- `tests/`: the tests, which a GitHub Action runs on every pull request
+
+To run the tests (they need Chrome; `CHROME=<path>` picks another Chromium):
+
+```bash
+pip install -r tests/requirements.txt
+python -m pytest tests
+```
 
 To run it against a Home Assistant instance from your computer, use a
 long-lived access token:

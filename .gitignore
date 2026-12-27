@@ -3,3 +3,4 @@ __pycache__/
 .tok
 .env
 _site/
+.pytest_cache/

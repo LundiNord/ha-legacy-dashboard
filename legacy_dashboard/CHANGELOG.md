@@ -209,3 +209,21 @@
   folder or a list of images, with its `interval`, `fade`, `fit`,
   `aspect_ratio`, `shuffle` and `subfolders` settings. Large photos are made
   smaller by the app, because old tablets have little memory.
+
+## 0.11.1
+
+- Markdown templates keep updating after Home Assistant restarts. They stayed
+  frozen until the app was restarted too.
+- A section whose `visibility` condition ends now leaves the open page.
+- Conditions work as in Home Assistant: `not` means none of the conditions, and
+  attributes, other entities as the value and the card's own entity work. A
+  condition the app can't read no longer breaks the whole page.
+- `entity-filter`: `!=` and the other operators work (`!=` kept everything).
+- Thermostat: quick taps on − and + add up, stay within the thermostat's limits,
+  and a missing temperature shows as "–".
+- `calendar` keeps showing an event from an earlier day until it ends.
+- Pictures chosen in Home Assistant's editor, and `image_entity`, show in
+  `picture` cards.
+- Titles and names that are numbers, and empty gauge limits or forecast
+  temperatures, no longer turn the card into an error.
+- The page's regular reload waits while the app is down.
