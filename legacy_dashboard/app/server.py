@@ -91,6 +91,7 @@ class Hass:
         self.actions = {}
         self.images = {}
         self.slides = slides.Slides(self)
+        self.volumes = {}   # entity -> (time, volume just asked for)
         self.rev = 0
         self.config_ver = ""
         self.listeners = set()
@@ -719,7 +720,12 @@ async def do(request):
     if act.get("volume_delta") is not None:
         eid = (act.get("target") or {}).get("entity_id")
         cur = ((hass.states.get(eid) or {}).get("attributes") or {}).get("volume_level") or 0
-        data["volume_level"] = round(min(1.0, max(0.0, float(cur) + float(act["volume_delta"]))), 2)
+        # A speaker takes a moment to report its new volume: quick taps go on from the last one.
+        when, asked = hass.volumes.get(eid, (0, 0))
+        if time.monotonic() - when < 2:
+            cur = asked
+        data["volume_level"] = round(min(1.0, max(0.0, float(cur) + float(act["volume_delta"]))), 3)
+        hass.volumes[eid] = (time.monotonic(), data["volume_level"])
     if act.get("delta"):
         # +/- buttons: add the step to the value at the moment of the tap, so
         # quick repeated taps add up. delta = {field, step, attr?, min?, max?}
@@ -750,6 +756,8 @@ async def do(request):
         await hass.call(msg)
     except Exception as e:  # noqa: BLE001
         err = str(e)
+        if act.get("volume_delta") is not None:
+            hass.volumes.pop((act.get("target") or {}).get("entity_id"), None)
         LOG.warning("action %s.%s failed: %s", act["domain"], act["service"], e)
     if act["domain"] == "todo":
         for eid in [t for t in hass.todos]:

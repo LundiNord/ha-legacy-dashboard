@@ -24,7 +24,11 @@ DASHBOARD = {"title": "Home", "views": [
          "visibility": [{"condition": "state", "entity": "light.garden", "state": "on"}]}]},
 ]}
 
+DASHBOARD["views"].append({"title": "Volume", "path": "volume", "subview": True, "cards": [
+    {"type": "custom:maxi-media-player", "entities": ["media_player.kitchen_speaker"]}]})
+
 connections = set()
+calls = []  # the services that the app called
 subscriptions = {}  # event type -> (connection, id)
 templates = 0
 
@@ -53,6 +57,8 @@ async def websocket(request):
     async for m in ws:
         if m.type == WSMsgType.TEXT:
             msg = json.loads(m.data)
+            if msg["type"] == "call_service":
+                calls.append(msg)
             await ws.send_json({"id": msg["id"], "type": "result", "success": True, "result": answer(msg)})
             if msg["type"] == "subscribe_events":
                 subscriptions[msg["event_type"]] = (ws, msg["id"])
@@ -81,6 +87,10 @@ async def change(request):
     return web.Response(text="done")
 
 
+async def called(request):
+    return web.json_response(calls)
+
+
 async def ready(request):
     return web.Response(text="ready")
 
@@ -88,6 +98,7 @@ async def ready(request):
 if __name__ == "__main__":
     app = web.Application()
     app.router.add_get("/", ready)
+    app.router.add_get("/calls", called)
     app.router.add_get("/ws", websocket)
     app.router.add_get("/disconnect", disconnect)
     app.router.add_get("/change", change)

@@ -2,6 +2,7 @@
 
 The browser's clock is moved forward by hand, so waiting a minute takes no time.
 """
+import json
 import os
 
 import pytest
@@ -122,3 +123,20 @@ def test_no_reload_while_the_app_is_down(serve, ipad):
     wait(ipad, 120)
     ipad.wait_for_load_state()
     assert not ipad.evaluate("window.old")
+
+
+def test_quick_volume_taps_add_up(serve, ipad, home_assistant):
+    ipad.goto(serve() + "/?v=volume")
+    before = get_volume(ipad)
+    ipad.evaluate("""() => {
+      var plus = document.querySelectorAll('.fval')[0].parentNode.querySelectorAll('button')[1];
+      plus.click(); plus.click(); plus.click();
+    }""")
+    ipad.wait_for_timeout(500)
+    calls = json.loads(get("http://127.0.0.1:%d/calls" % home_assistant))
+    levels = [round(c["service_data"]["volume_level"] * 100) for c in calls if c["service"] == "volume_set"]
+    assert levels == [before + 2, before + 4, before + 6]
+
+
+def get_volume(page):
+    return int(page.locator(".fval").first.text_content().rstrip("%"))

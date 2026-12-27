@@ -500,8 +500,10 @@ def wrap_tap(ctx, tap, inner, cls, style=""):
     if tap[0] == "link":
         return '<a class="tap" href="%s">%s</a>' % (E(tap[1]), body)
     conf = (' data-confirm="%s"' % E(tap[2])) if tap[2] else ""
-    return ('<form method="post" action="/do" class="f"%s><input type="hidden" name="a" value="%s">'
-            '<button type="submit" class="tap">%s</button></form>') % (conf, tap[1], body)
+    # Volume buttons take the next tap while the last one is still on its way.
+    many = " many" if (ctx.actions.get(tap[1]) or {}).get("volume_delta") else ""
+    return ('<form method="post" action="/do" class="f%s"%s><input type="hidden" name="a" value="%s">'
+            '<button type="submit" class="tap">%s</button></form>') % (many, conf, tap[1], body)
 
 
 def post_button(ctx, act, inner, cls, confirm=""):
@@ -725,7 +727,7 @@ def tile_features(ctx, cfg, eid):
             vol = a.get("volume_level")
             if vol is None:
                 continue
-            step = float(f.get("step") or 5) / 100.0
+            step = volume_step(f.get("step"))
             # The server adds the step to the volume at the moment of the tap,
             # so quick repeated taps keep adding up.
             down = {"domain": "media_player", "service": "volume_set", "volume_delta": -step, "target": target}
@@ -1938,18 +1940,30 @@ MP_VOLUME_SET, MP_VOLUME_STEP, MP_TURN_ON, MP_TURN_OFF = 4, 1024, 128, 256
 MP_SHUFFLE, MP_REPEAT = 32768, 262144
 
 
-def m3_volume_row(ctx, eid, a):
+def volume_step(*settings):
+    """The first valid step size in percent, or 2, as a part of the full volume."""
+    for value in settings:
+        try:
+            if 0 < float(value) <= 100:
+                return float(value) / 100
+        except (TypeError, ValueError):
+            pass
+    return 0.02
+
+
+def m3_volume_row(ctx, eid, a, size=None):
     sf = int(a.get("supported_features") or 0)
     if a.get("volume_level") is None or not sf & (MP_VOLUME_SET | MP_VOLUME_STEP):
         return ""
     target = {"entity_id": eid}
+    size = size or volume_step()
 
     def vol(step):
         return {"domain": "media_player", "service": "volume_set", "target": target, "volume_delta": step}
     return '<div class="frow">%s<span class="fval">%d%%</span>%s</div>' % (
-        post_button(ctx, vol(-0.05), ctx.icon(None, "mdi:volume-minus"), "fbtn"),
+        post_button(ctx, vol(-size), ctx.icon(None, "mdi:volume-minus"), "fbtn"),
         round(float(a["volume_level"]) * 100),
-        post_button(ctx, vol(0.05), ctx.icon(None, "mdi:volume-plus"), "fbtn"))
+        post_button(ctx, vol(size), ctx.icon(None, "mdi:volume-plus"), "fbtn"))
 
 
 def media_buttons(ctx, eid, shuffle=True, repeat=True, prev=True, nxt=True):
@@ -2125,6 +2139,7 @@ def maxi_media_card(ctx, cfg):
     st = ctx.state(eid)
     members = [m for m in a.get("group_members") or [] if m in players or cfg.get("allowGroupMembersOutsideOfEntities")]
     opt = cfg.get("player") or {}
+    step = volume_step(opt.get("volumeStepSize"), cfg.get("volumeStepSize"))
     out = [card_title(cfg)]
     if "player" in want:
         active = st in ("playing", "paused")
@@ -2153,7 +2168,7 @@ def maxi_media_card(ctx, cfg):
                 out.append('<div class="mbtns2 m3btns">%s</div>' % "".join(btns))
             if not opt.get("hideVolume") and st not in ("off", "unavailable", "unknown"):
                 vol = opt.get("volumeEntityId") or eid
-                out.append(m3_volume_row(ctx, vol, ctx.attrs(vol)))
+                out.append(m3_volume_row(ctx, vol, ctx.attrs(vol), step))
     if "groups" in want and len(players) > 1:
         out.append('<div class="plabel">Players</div><div class="m3rooms">%s</div>' % "".join(
             wrap_tap(ctx, ("link", ctx.more_href(p)), "%s<span class=\"bn\">%s</span>" % (ctx.icon(p), E(maxi_name(ctx, cfg, p))),
@@ -2163,7 +2178,7 @@ def maxi_media_card(ctx, cfg):
     if "volumes" in want and (len(members) > 1 or (chosen and "player" not in want)):
         rows = []
         for m in members or [eid]:
-            row = m3_volume_row(ctx, m, ctx.attrs(m))
+            row = m3_volume_row(ctx, m, ctx.attrs(m), step)
             if row:
                 rows.append('<div class="sec">%s</div>%s' % (E(maxi_name(ctx, cfg, m)), row))
         if rows:

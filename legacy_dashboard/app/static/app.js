@@ -332,7 +332,7 @@
     if (demo) { demoNote(); return; }
     var msg = f.getAttribute('data-confirm');
     if (msg && !window.confirm(msg)) { return; }
-    if (hasClass(f, 'busy')) { return; }
+    if (hasClass(f, 'busy') && !hasClass(f, 'many')) { return; }
     addClass(f, 'busy');
     var input = f.querySelector('input[type=text]');
     xhr('POST', '/do', encodeForm(f), function (status) {
