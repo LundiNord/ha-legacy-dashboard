@@ -38,62 +38,116 @@ def _scale(lo, hi):
     return lo - pad, hi + pad
 
 
-def line_chart(series, t0, t1, unit="", height=120, fill=False, labels=True):
-    """series: [(colour, [(t, value), ...]), ...] with t in epoch seconds."""
-    vals = [v for _, pts in series for _, v in pts]
+def nice_ticks(lo, hi, most=6):
+    """Round values that cover lo..hi: [13, 13.5, ...], and how many decimals they need."""
+    if hi <= lo:
+        lo, hi = (0.0, 1.0) if lo == 0 else (lo - 1.0, hi + 1.0)
+    raw = (hi - lo) / (most - 1)
+    mag = 10 ** math.floor(math.log10(raw))
+    for step in [m * mag for m in (1, 2, 2.5, 5, 10, 20, 25)]:
+        first, last = math.floor(lo / step + 1e-9), math.ceil(hi / step - 1e-9)
+        if last - first < most:
+            break
+    dec = next((d for d in range(0, 7) if abs(round(step, d) - step) < step * 1e-6), 7)
+    return [k * step for k in range(int(first), int(last) + 1)], dec
+
+
+def axis_chart(shapes, ys, dec, xs, unit, height, fmt=str):
+    """A chart with a scale: grid lines, values on the left and times below.
+
+    shapes: SVG in W x height units. ys: the tick values, which span the height.
+    xs: [(fraction of the width, label), ...].
+    """
+    lo, hi = ys[0], ys[-1]
+    names = [fmt("%.*f" % (dec, v + 0.0)) for v in ys]
+    names = ["0" if n.strip("-0.") == "" else n for n in names]
+    grid, left, below = [], [], []
+    for v, name in zip(ys, names):
+        p = (hi - v) / (hi - lo)
+        grid.append('<line x1="0" x2="%d" y1="%.1f" y2="%.1f"/>' % (W, p * height, p * height))
+        left.append('<span class="ayl" style="top:%.2f%%">%s</span>' % (p * 100, E(name)))
+    for p, name in xs:
+        if name is None:
+            continue
+        grid.append('<line x1="%.1f" x2="%.1f" y1="0" y2="%d"/>' % (p * W, p * W, height))
+        if 0.02 <= p <= 0.95:
+            below.append('<span style="left:%.2f%%">%s</span>' % (p * 100, E(name)))
+    svg = ('<svg class="csvg" viewBox="0 0 %d %d" preserveAspectRatio="none" style="height:%dpx">'
+           '<g class="agrid">%s</g>%s</svg>') % (
+        W, height, height, "".join(grid).replace("/>", ' vector-effect="non-scaling-stroke"/>'), shapes)
+    return ('<div class="chart axc" style="padding-left:%.1fem">%s<div class="aplot" style="height:%dpx">%s%s</div>'
+            '<div class="axl">%s</div></div>') % (
+        0.6 * max(len(n) for n in names) + 0.7, '<div class="ayu">%s</div>' % E(unit) if unit else "", height, svg,
+        "".join(left), "".join(below))
+
+
+def _xy(pts, t0, t1, lo, hi, height):
+    span = max(1.0, t1 - t0)
+    return ["%.1f,%.1f" % ((max(t0, t) - t0) / span * W, height - (v - lo) / (hi - lo) * height) for t, v in pts]
+
+
+def _polyline(xy, col, width=2, opacity=1):
+    return ('<polyline points="%s" fill="none" stroke="%s" stroke-width="%g"%s stroke-linejoin="round" '
+            'vector-effect="non-scaling-stroke"/>') % (" ".join(xy), col, width, "" if opacity == 1 else ' stroke-opacity="%g"' % opacity)
+
+
+def line_chart(series, t0, t1, unit="", height=120, fill=False, labels=True, bands=(), xs=(), fmt=str):
+    """series: [(colour, [(t, value), ...]), ...] with t in epoch seconds.
+
+    bands: [(colour, lowest points, highest points), ...], shaded areas behind the lines.
+    labels: draw the scale, with the times xs = [(t, label), ...] below.
+    """
+    vals = [v for _, pts in series for _, v in pts] + [v for _, a, b in bands for _, v in a + b]
     if not vals:
         return '<div class="chart empty">No data</div>'
-    lo, hi = _scale(min(vals), max(vals))
-    span = max(1.0, t1 - t0)
+    if labels:
+        ys, dec = nice_ticks(min(vals), max(vals))
+        lo, hi = ys[0], ys[-1]
+    else:
+        lo, hi = _scale(min(vals), max(vals))
     paths = []
+    for col, low, high in bands:
+        a, b = _xy(low, t0, t1, lo, hi, height), _xy(high, t0, t1, lo, hi, height)
+        paths.append('<polygon points="%s %s" fill="%s" fill-opacity=".22" stroke="none"/>' % (" ".join(a), " ".join(b[::-1]), col))
+        paths.append(_polyline(a, col, 1.5, .5) + _polyline(b, col, 1.5, .5))
     for col, pts in series:
         if not pts:
             continue
-        xy = ["%.1f,%.1f" % ((max(t0, t) - t0) / span * W, height - (v - lo) / (hi - lo) * height) for t, v in pts]
+        xy = _xy(pts, t0, t1, lo, hi, height)
         if fill:
-            first_x = xy[0].split(",")[0]
-            last_x = xy[-1].split(",")[0]
             paths.append('<polygon points="%s,%d %s %s,%d" fill="%s" fill-opacity=".18" stroke="none"/>' % (
-                first_x, height, " ".join(xy), last_x, height, col))
-        paths.append('<polyline points="%s" fill="none" stroke="%s" stroke-width="2" stroke-linejoin="round" '
-                     'vector-effect="non-scaling-stroke"/>' % (" ".join(xy), col))
-    svg = '<svg class="csvg" viewBox="0 0 %d %d" preserveAspectRatio="none" style="height:%dpx">%s</svg>' % (
+                xy[0].split(",")[0], height, " ".join(xy), xy[-1].split(",")[0], height, col))
+        paths.append(_polyline(xy, col))
+    if labels:
+        span = max(1.0, t1 - t0)
+        return axis_chart("".join(paths), ys, dec, [((t - t0) / span, name) for t, name in xs], unit, height, fmt)
+    return '<div class="chart"><svg class="csvg" viewBox="0 0 %d %d" preserveAspectRatio="none" style="height:%dpx">%s</svg></div>' % (
         W, height, height, "".join(paths))
-    if not labels:
-        return '<div class="chart">%s</div>' % svg
-    u = (" " + E(unit)) if unit else ""
-    return ('<div class="chart"><div class="cax"><span>%s%s</span><span>%s%s</span></div>%s</div>') % (
-        fmt_num(max(vals)), u, fmt_num(min(vals)), u, svg)
 
 
-def bar_chart(series, unit="", height=120):
-    """series: [(colour, [value or None, ...]), ...]; every series has one value per period."""
-    n = max((len(v) for _, v in series), default=0)
-    vals = [x for _, v in series for x in v if x is not None]
+def bar_chart(series, unit="", height=120, names=(), fmt=str):
+    """series: [(colour, opacity, [value or None, ...]), ...]; every series has one value per period.
+    names: a label or None for each period."""
+    n = max((len(v) for _, _, v in series), default=0)
+    vals = [x for _, _, v in series for x in v if x is not None]
     if not n or not vals:
         return '<div class="chart empty">No data</div>'
-    hi = max(0.0, max(vals))
-    lo = min(0.0, min(vals))
-    if hi == lo:
-        hi = lo + 1
+    ys, dec = nice_ticks(min(0.0, min(vals)), max(0.0, max(vals)))
+    lo, hi = ys[0], ys[-1]
     slot = float(W) / n
-    k = len(series)
-    bw = slot * 0.8 / k
+    bw = slot * 0.8 / len(series)
     rects = []
     zero = height - (0 - lo) / (hi - lo) * height
-    for si, (col, v) in enumerate(series):
+    for si, (col, opacity, v) in enumerate(series):
         for i, x in enumerate(v):
             if x is None:
                 continue
             y = height - (x - lo) / (hi - lo) * height
             top, bot = min(y, zero), max(y, zero)
-            rects.append('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="%s"/>' % (
-                i * slot + slot * 0.1 + si * bw, top, bw, max(0.5, bot - top), col))
-    svg = '<svg class="csvg" viewBox="0 0 %d %d" preserveAspectRatio="none" style="height:%dpx">%s</svg>' % (
-        W, height, height, "".join(rects))
-    u = (" " + E(unit)) if unit else ""
-    return '<div class="chart"><div class="cax"><span>%s%s</span><span>%s</span></div>%s</div>' % (
-        fmt_num(max(vals)), u, fmt_num(lo) + u if lo < 0 else "0", svg)
+            rects.append('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="%s"%s/>' % (
+                i * slot + slot * 0.1 + si * bw, top, bw, max(0.5, bot - top), col,
+                "" if opacity == 1 else ' fill-opacity="%g"' % opacity))
+    return axis_chart("".join(rects), ys, dec, [((i + 0.5) / n, name) for i, name in enumerate(names)], unit, height, fmt)
 
 
 def stacked_chart(series, unit="", height=140):

@@ -184,3 +184,12 @@
 
 - `return_to_first_tab`: open the first tab again after some seconds without a
   touch.
+
+## 0.10.1
+
+- History and statistics graphs have a scale beside them, grid lines and more
+  times, instead of labels on top of the lines.
+- Statistics graphs use one colour per sensor and shade the space between its
+  lowest and highest values, as in Home Assistant.
+- Statistics graphs use the names set for their sensors in the card, also when
+  built from parts such as "entity" without the device.
