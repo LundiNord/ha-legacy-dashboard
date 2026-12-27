@@ -309,7 +309,7 @@ ha-alert[alert-type="success"] { border-left-color: #66bb6a; background: rgba(10
 .gauge { text-align: center; }
 .gsvg { display: block; width: 100%; max-width: 220px; margin: 0 auto; }
 .gval { font-size: 26px; margin-top: -6px; }
-.gname { color: #9aa3ad; font-size: 15px; margin-top: 2px; }
+.gname { color: #9aa3ad; font-size: 13px; margin-top: 2px; }
 
 /* clock: seconds and analog */
 .clock.secs .time { font-size: 44px; }
