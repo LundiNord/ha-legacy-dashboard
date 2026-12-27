@@ -193,3 +193,12 @@
   lowest and highest values, as in Home Assistant.
 - Statistics graphs use the names set for their sensors in the card, also when
   built from parts such as "entity" without the device.
+
+## 0.10.2
+
+- Gauges: colours from Home Assistant's theme, such as `light-blue` or
+  `var(--info-color)`, left the arc empty. They are now drawn.
+- Gauges use Home Assistant's blue when no colour is set or the value is below
+  the first segment, follow the card's `color`, and show the arc with `needle`
+  even without segments.
+- Names under gauges are a little smaller, so that longer ones fit.

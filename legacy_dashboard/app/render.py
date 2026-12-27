@@ -100,8 +100,10 @@ NAMED_COLORS = {
     "yellow": (255, 235, 59), "amber": (255, 193, 7), "orange": (255, 152, 0),
     "deep-orange": (255, 111, 34), "brown": (121, 85, 72), "light-grey": (189, 189, 189),
     "grey": (158, 158, 158), "dark-grey": (96, 96, 96), "blue-grey": (96, 125, 139),
-    "black": (0, 0, 0), "white": (255, 255, 255),
+    "black": (0, 0, 0), "white": (255, 255, 255), "disabled": (189, 189, 189),
 }
+# Colours that HA only has as theme variables, such as var(--info-color).
+VAR_COLORS = {"info": (3, 155, 229), "success": (67, 160, 71), "warning": (255, 166, 0), "error": (219, 68, 55)}
 
 
 def color_rgb(value):
@@ -113,6 +115,9 @@ def color_rgb(value):
     v = value.strip().lower()
     if v in NAMED_COLORS:
         return NAMED_COLORS[v]
+    m = re.match(r"^var\(\s*--([a-z-]+)-color\s*(?:,\s*(.+))?\)$", v)
+    if m:
+        return VAR_COLORS.get(m.group(1)) or NAMED_COLORS.get(m.group(1)) or color_rgb(m.group(2))
     m = re.match(r"^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$", v)
     if m:
         h = m.group(1)
@@ -1137,6 +1142,19 @@ def thermostat_card(ctx, cfg):
                                                     E(str(a.get("current_temperature", "–"))), E(ctx.tstate(eid)), btns)
 
 
+def gauge_color(value):
+    """A gauge colour as in HA, in a form that old browsers can draw.
+
+    SVG draws nothing for a colour it doesn't know, so names from HA's theme
+    are resolved here, and anything unknown becomes HA's default blue."""
+    rgb = color_rgb(value)
+    if rgb:
+        return "#%02x%02x%02x" % rgb
+    if isinstance(value, str) and value.strip().lower() in CSS_COLORS:
+        return value.strip().lower()
+    return GAUGE_COLORS["normal"]
+
+
 def gauge_card(ctx, cfg):
     eid = cfg.get("entity")
     lo, hi = float(cfg.get("min", 0)), float(cfg.get("max", 100))
@@ -1149,17 +1167,17 @@ def gauge_card(ctx, cfg):
     steps = []
     for seg in cfg.get("segments") or []:
         if isinstance(seg, dict) and seg.get("from") is not None:
-            steps.append((float(seg["from"]), seg.get("color") or "#4dd0c4"))
+            steps.append((float(seg["from"]), gauge_color(seg.get("color"))))
     sev = cfg.get("severity") or {}
     if not steps and sev:
         steps = [(float(sev[n]), GAUGE_COLORS[n]) for n in ("green", "yellow", "red") if sev.get(n) is not None]
     steps.sort(key=lambda s: s[0])
-    col = "#4dd0c4"
+    col = GAUGE_COLORS["normal"] if steps else gauge_color(cfg.get("color"))
     if v is not None:
         for f, c in steps:
             if v >= f:
                 col = c
-    segs = [((f - lo) / (hi - lo), c) for f, c in steps] if steps and hi != lo else None
+    segs = [((f - lo) / (hi - lo), c) for f, c in steps or [(lo, col)]] if hi != lo else None
     value = ctx.value_html(eid) if not cfg.get("attribute") else E(str(v if v is not None else "–"))
     if cfg.get("unit") and v is not None:
         value = E(charts.fmt_num(v)) + "<small> %s</small>" % E(cfg["unit"])
@@ -1167,7 +1185,22 @@ def gauge_card(ctx, cfg):
         charts.gauge(pct, col, segs, bool(cfg.get("needle"))), value, E(ctx.name(eid, cfg.get("name"))))
 
 
-GAUGE_COLORS = {"green": "#43a047", "yellow": "#f9a825", "red": "#e53935"}
+GAUGE_COLORS = {"green": "#43a047", "yellow": "#f9a825", "red": "#e53935", "normal": "#039be5"}
+# CSS colour names that HA's theme doesn't define itself.
+CSS_COLORS = set("""
+aliceblue antiquewhite aqua aquamarine azure beige bisque blanchedalmond blueviolet burlywood cadetblue chartreuse
+chocolate coral cornflowerblue cornsilk crimson darkblue darkcyan darkgoldenrod darkgray darkgreen darkgrey darkkhaki
+darkmagenta darkolivegreen darkorange darkorchid darkred darksalmon darkseagreen darkslateblue darkslategray
+darkslategrey darkturquoise darkviolet deeppink deepskyblue dimgray dimgrey dodgerblue firebrick floralwhite
+forestgreen fuchsia gainsboro ghostwhite gold goldenrod gray greenyellow honeydew hotpink indianred ivory khaki
+lavender lavenderblush lawngreen lemonchiffon lightblue lightcoral lightcyan lightgoldenrodyellow lightgray lightgreen
+lightgrey lightpink lightsalmon lightseagreen lightskyblue lightslategray lightslategrey lightsteelblue lightyellow
+limegreen linen magenta maroon mediumaquamarine mediumblue mediumorchid mediumpurple mediumseagreen mediumslateblue
+mediumspringgreen mediumturquoise mediumvioletred midnightblue mintcream mistyrose moccasin navajowhite navy oldlace
+olive olivedrab orangered orchid palegoldenrod palegreen paleturquoise palevioletred papayawhip peachpuff peru plum
+powderblue rebeccapurple rosybrown royalblue saddlebrown salmon sandybrown seagreen seashell sienna silver skyblue
+slateblue slategray slategrey snow springgreen steelblue tan thistle tomato turquoise violet wheat whitesmoke
+yellowgreen""".split())
 
 
 def alarm_card(ctx, cfg):
