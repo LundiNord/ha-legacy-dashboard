@@ -21,9 +21,11 @@ from zoneinfo import ZoneInfo
 import aiohttp
 import markdown as md
 from aiohttp import web
+from yarl import URL
 
 import energy
 import render
+import slides
 
 LOG = logging.getLogger("legacy")
 APP_DIR = Path(__file__).parent
@@ -88,6 +90,7 @@ class Hass:
         self.used = set()
         self.actions = {}
         self.images = {}
+        self.slides = slides.Slides(self)
         self.rev = 0
         self.config_ver = ""
         self.listeners = set()
@@ -540,6 +543,7 @@ class Hass:
         self.used |= ctx.used
         self.actions.update(ctx.actions)
         self.images.update(ctx.images)
+        self.slides.sources.update(ctx.slides)
         if len(self.actions) > 5000:
             self.actions = dict(ctx.actions)
         return {"layout": layout, "cards": cards, "css": css, "tabs": tabs, "views": views, "vidx": vidx,
@@ -765,6 +769,38 @@ async def img(request):
                             headers={"Cache-Control": "max-age=10"})
 
 
+async def slide_list(request):
+    try:
+        res = await request.app["hass"].slides.pictures(request.match_info["sid"])
+    except KeyError:
+        raise web.HTTPNotFound()
+    return web.json_response(res, headers={"Cache-Control": "no-store"})
+
+
+async def slide(request):
+    """One picture of a slideshow, small enough for an old tablet."""
+    hass = request.app["hass"]
+    sl = hass.slides
+    try:
+        url = await sl.url(request.match_info["sid"], request.match_info["pid"])
+    except KeyError:
+        raise web.HTTPNotFound()
+    except Exception as e:  # noqa: BLE001 - the page skips this picture
+        LOG.warning("slideshow picture: %s", e)
+        raise web.HTTPBadGateway()
+    if not url.startswith("/"):
+        raise web.HTTPFound(url)
+    # Media links are signed, so only Home Assistant's API needs the token.
+    api = url.startswith("/api/")
+    async with hass.session.get(URL((CORE_HTTP if api else CORE_DIRECT) + url, encoded=True),
+                                headers={"Authorization": "Bearer " + TOKEN} if api else {}) as r:
+        if r.status != 200 or (r.content_length or 0) > slides.MAX_BYTES:
+            raise web.HTTPBadGateway()
+        body, ctype = await r.read(), r.content_type
+    body, ctype = await sl.shrink(body, ctype)
+    return web.Response(body=body, content_type=ctype, headers={"Cache-Control": "max-age=3600"})
+
+
 async def static(request):
     name = request.match_info["name"]
     p = APP_DIR / "static" / name
@@ -808,6 +844,8 @@ def main():
     app.router.add_get("/events", events)
     app.router.add_post("/do", do)
     app.router.add_get("/img/{iid}", img)
+    app.router.add_get("/slides/{sid}", slide_list)
+    app.router.add_get("/slides/{sid}/{pid}", slide)
     app.router.add_get("/static/{name}", static)
     # Old browsers look for these at the root, whatever the page links to.
     app.router.add_get("/favicon.ico", static_alias("favicon-32.png"))

@@ -202,3 +202,10 @@
   the first segment, follow the card's `color`, and show the arc with `needle`
   even without segments.
 - Names under gauges are a little smaller, so that longer ones fit.
+
+## 0.11.0
+
+- `custom:diashow-card` (LundiNord/diashow-card) works: a slideshow of a media
+  folder or a list of images, with its `interval`, `fade`, `fit`,
+  `aspect_ratio`, `shuffle` and `subfolders` settings. Large photos are made
+  smaller by the app, because old tablets have little memory.
