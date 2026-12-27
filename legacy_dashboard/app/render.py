@@ -180,6 +180,7 @@ class Ctx:
         self.missing = set()
         self.actions = {}
         self.images = {}
+        self.slides = {}
         self.now = datetime.now(timezone.utc)
 
     # data access -------------------------------------------------------
@@ -1783,6 +1784,39 @@ def logbook_card(ctx, cfg):
     return '<div class="card entities">%s%s</div>' % (card_title(cfg), "".join(out))
 
 
+def slideshow_card(ctx, cfg):
+    """LundiNord/diashow-card. The page's script asks /slides/<id> for the list
+    of pictures and changes them; the server fetches and shrinks each picture."""
+    folder, images = cfg.get("folder") or "", cfg.get("images") or []
+    if not isinstance(images, list):
+        return '<div class="card note">Slideshow: "images" must be a list</div>'
+    images = [str(i) for i in images if i]
+    if not folder and not images:
+        return '<div class="card note">Slideshow without a folder or images</div>'
+
+    def num(key, default, lowest):
+        try:
+            return max(lowest, float(cfg[key]))
+        except (KeyError, TypeError, ValueError):
+            return default
+    source = {"folder": str(folder), "subfolders": bool(cfg.get("subfolders")), "images": images}
+    sid = h12(source)
+    ctx.slides[sid] = source
+    m = re.match(r"^\s*(\d+(?:\.\d+)?)\s*(?:[:/]\s*(\d+(?:\.\d+)?)\s*)?$", str(cfg.get("aspect_ratio") or "16/9"))
+    w, h = (float(m.group(1)), float(m.group(2) or 1)) if m else (16.0, 9.0)
+    rows = (cfg.get("grid_options") or {}).get("rows")
+    if isinstance(rows, (int, float)) and not isinstance(rows, bool) and rows > 0:
+        size = "height:%dpx" % (rows * 64 - 8)   # as in HA's sections: rows of 56px with 8px between them
+    else:
+        size = "padding-top:%.2f%%" % (h / w * 100 if w and h else 56.25)
+    fade = "opacity %gs ease-in-out" % num("fade", 1.0, 0.0)
+    img = '<img alt="" style="object-fit:%s;-webkit-transition:%s;transition:%s">' % (
+        "contain" if cfg.get("fit") == "contain" else "cover", fade, fade)
+    return ('<div class="card dia" data-slides="%s" data-interval="%g"%s><div class="diabox" style="%s">%s%s'
+            '<p class="diamsg">Loading…</p></div></div>') % (
+        sid, num("interval", 10.0, 1.0), ' data-shuffle="1"' if cfg.get("shuffle") else "", size, img, img)
+
+
 def iframe_card(ctx, cfg):
     url = cfg.get("url") or ""
     if not re.match(r"^(https?:)?/", url):
@@ -2148,6 +2182,7 @@ CARDS = {
     "statistic": statistic_card, "calendar": calendar_card, "logbook": logbook_card, "iframe": iframe_card,
     "custom:m3-chip-buttons-card": m3_chips_card, "custom:m3-heading-card": m3_heading_card,
     "custom:m3-media-card": m3_media_card, "custom:maxi-media-player": maxi_media_card,
+    "custom:diashow-card": slideshow_card,
 }
 CARDS.update(energy.CARDS)
 
@@ -2283,7 +2318,7 @@ def card_size(cfg):
     if t in ("history-graph", "statistics-graph"):
         return title + 4
     return {"gauge": 4, "weather-forecast": 4, "calendar": 6, "media-control": 3, "alarm-panel": 4,
-            "conditional": 1, "entity-filter": 2, "custom:maxi-media-player": 10}.get(t, energy.SIZES.get(t, 3))
+            "conditional": 1, "entity-filter": 2, "custom:maxi-media-player": 10, "custom:diashow-card": 4}.get(t, energy.SIZES.get(t, 3))
 
 
 def render_view(ctx, view, vid, more=None):
