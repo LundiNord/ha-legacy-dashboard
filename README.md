@@ -179,6 +179,14 @@ The app is plain Python (aiohttp) with no build step:
 - `tools/build_icons.py`: regenerates the bundled icon map from `@mdi/js`
 - `tools/demo/`: the demo site. `build_demo.py` renders the sample dashboard in
   `demo_data.py` to static pages; a GitHub Action publishes it on every push
+- `tests/`: the tests, which a GitHub Action runs on every pull request
+
+To run the tests (they need Chrome; `CHROME=<path>` picks another Chromium):
+
+```bash
+pip install -r tests/requirements.txt
+python -m pytest tests
+```
 
 To run it against a Home Assistant instance from your computer, use a
 long-lived access token:
