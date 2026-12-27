@@ -49,7 +49,8 @@ def test_every_card_accepts_a_name_in_parts(card, kind, eid):
         pytest.skip("only sensors have statistics")
     row = {"entity": eid, "name": PARTS}
     # Each card picks what it knows: the entity itself, a list of them, or another card.
-    cfg = dict(row, type=kind, card=dict(row, type="tile"), url="https://example.com")
+    cfg = dict(row, type=kind, card=dict(row, type="tile"), url="https://example.com",
+               images=["/local/a.png"])
     cfg.update({k: [row] for k in ("entities", "players", "buttons", "chips", "badges")})
     assert "{'type'" not in html.unescape(card(cfg))
 

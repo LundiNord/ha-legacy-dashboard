@@ -146,6 +146,112 @@
     }
   }
 
+  /* ---- slideshow (custom:diashow-card) ----
+   * The state is kept on the card's element, so it goes when the card goes. */
+  function slidesLoad(el, st, cb) {
+    xhr('GET', '/slides/' + st.id + '?_=' + new Date().getTime(), null, function (status, text) {
+      var r = status === 200 ? parse(text) : null, i, j, t;
+      if (r && (r.list.length || !st.list.length)) {
+        st.list = r.list;
+        if (el.getAttribute('data-shuffle')) {
+          for (i = st.list.length - 1; i > 0; i--) {
+            j = Math.floor(Math.random() * (i + 1));
+            t = st.list[i]; st.list[i] = st.list[j]; st.list[j] = t;
+          }
+        }
+      }
+      st.error = r ? r.error : 'The pictures could not be loaded';
+      cb();
+    });
+  }
+
+  function slidesStep(el, dir) {
+    var st = el._slides, run, tries = 0, loaded = false;
+    if (st.busy) { return; }
+    st.busy = new Date().getTime();
+    run = ++st.run;
+
+    function done(shown) {
+      var msg = shown ? '' : (st.error || (st.list.length ? 'No image could be loaded' : 'No images found'));
+      el.querySelector('.diamsg').textContent = msg;
+      if (!shown) {
+        rmClass(st.imgs[0], 'on'); rmClass(st.imgs[1], 'on');
+        st.url = null; st.list = []; st.i = -1;
+      }
+      st.busy = 0;
+      st.next = new Date().getTime() + (shown ? st.every : 30000);
+    }
+
+    function show(item) {
+      var url = /^(https?:|data:)/.test(item) ? item : '/slides/' + st.id + '/' + item;
+      if (url === st.url) { done(true); return; }
+      var on = hasClass(st.imgs[0], 'on') ? 0 : 1, pic = st.imgs[1 - on];
+      pic.onload = function () {
+        if (run !== st.run) { return; }
+        pic.onload = pic.onerror = null;
+        addClass(pic, 'on');
+        rmClass(st.imgs[on], 'on');
+        st.url = url;
+        try { window.sessionStorage.setItem('slide-' + st.id, item); } catch (e3) {}
+        done(true);
+      };
+      pic.onerror = function () { if (run === st.run) { tries++; go(); } };
+      pic.src = url;
+    }
+
+    function go() {
+      if (run !== st.run) { return; }
+      var n = st.list.length;
+      /* At the start and after each round: get the list, which may have new pictures. */
+      if (!loaded && (!n || (dir > 0 && st.i + 1 >= n))) {
+        loaded = true;
+        var first = !n;
+        slidesLoad(el, st, function () {
+          if (run !== st.run) { return; }
+          st.i = -1;
+          if (first && !el.getAttribute('data-shuffle')) {
+            /* Every tab is a new page: go on after the picture that was shown last. */
+            try { st.i = st.list.indexOf(window.sessionStorage.getItem('slide-' + st.id)); } catch (e4) {}
+          }
+          go();
+        });
+        return;
+      }
+      if (!n || tries >= Math.min(n, 20)) { done(false); return; }
+      st.i = (st.i < 0 && dir < 0) ? n - 1 : (st.i + dir + n) % n;
+      show(st.list[st.i]);
+    }
+    go();
+  }
+
+  function slidesTick() {
+    var els = document.querySelectorAll('[data-slides]'), now = new Date().getTime();
+    for (var i = 0; i < els.length; i++) {
+      var el = els[i], st = el._slides;
+      if (hasClass(el.parentNode.parentNode, 'panel')) {
+        /* The only card of a panel view fills the screen. */
+        var box = el.querySelector('.diabox'), top = el.getBoundingClientRect().top + (window.pageYOffset || 0);
+        var h = Math.max(200, window.innerHeight - Math.round(top) - 12) + 'px';
+        if (box.style.height !== h) { box.style.paddingTop = '0'; box.style.height = h; }
+      }
+      if (!st) {
+        st = el._slides = { id: el.getAttribute('data-slides'), imgs: el.querySelectorAll('img'), list: [], i: -1, run: 0, busy: 0, next: 0,
+          every: parseFloat(el.getAttribute('data-interval')) * 1000 };
+      }
+      if (document.hidden) { continue; }
+      if (st.busy && now - st.busy > 120000) { st.busy = 0; st.run++; st.next = 0; }
+      if (!st.busy && now >= st.next) { slidesStep(el, 1); }
+    }
+  }
+
+  document.addEventListener('click', function (ev) {
+    var el = ev.target;
+    while (el && !(el.getAttribute && el.getAttribute('data-slides'))) { el = el.parentNode; }
+    if (!el || !el._slides) { return; }
+    var r = el.getBoundingClientRect();
+    slidesStep(el, ev.clientX - r.left < (r.right - r.left) / 3 ? -1 : 1);
+  }, false);
+
   /* ---- refresh: swap only the cards that changed ---- */
   function refresh() {
     if (loading) { again = true; return; }
@@ -316,6 +422,8 @@
   setInterval(tick, 1000);
   if (demo) { return; }
   setInterval(refreshImages, 2000);
+  slidesTick();
+  setInterval(slidesTick, 250);
   var switchMs = (parseInt(body.getAttribute('data-switch'), 10) || 0) * 1000;
   var returnMs = (parseInt(body.getAttribute('data-return'), 10) || 0) * 1000;
   if (switchMs || returnMs) {

@@ -55,7 +55,7 @@ todo-list, shopping-list, media-control, picture, picture-entity,
 picture-glance, horizontal-stack, vertical-stack, grid, conditional,
 entity-filter and area, plus M3 Cards' `m3-heading-card`,
 `m3-chip-buttons-card` and `m3-media-card`. `maxi-media-player` works too, without its
-media browser, queue and search. Card `visibility` conditions on states work; screen
+media browser, queue and search. `diashow-card` shows its slideshow. Card `visibility` conditions on states work; screen
 and user conditions are treated as visible.
 
 Custom cards fall back to a list of their `entity`/`entities`, or a short note.
@@ -64,5 +64,6 @@ Graphs are not drawn.
 ## Security
 
 There's no login: anyone who can reach port 8124 can see the listed dashboards
-and press their buttons (only actions that are on those dashboards). Keep the
+and press their buttons (only actions that are on those dashboards). That includes the
+pictures of a `diashow-card`. Keep the
 port on your LAN.
