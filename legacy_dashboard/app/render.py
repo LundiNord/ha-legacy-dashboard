@@ -1495,11 +1495,8 @@ def state_color(state):
 def history_graph_card(ctx, cfg):
     hours = float(cfg.get("hours_to_show") or 24)
     ents = cfg.get("entities") or []
-    names = {}
-    for e in ents:
-        if isinstance(e, dict) and e.get("entity") and e.get("name"):
-            names[e["entity"]] = ctx.name(e["entity"], e["name"])
     eids = entity_ids(ents)
+    names = graph_names(ctx, eids, {e["entity"]: e.get("name") for e in ents if isinstance(e, dict) and e.get("entity")})
     series = history_series(ctx, eids, hours)
     now = ctx.now.timestamp()
     t0 = now - hours * 3600
@@ -1517,7 +1514,7 @@ def history_graph_card(ctx, cfg):
                     segs[-1] = (segs[-1][0], end, segs[-1][2], segs[-1][3])
                 else:
                     segs.append((ts, end, state_color(s), ctx.tstate(eid, s)))
-            rows.append((E(names.get(eid) or ctx.name(eid)), segs))
+            rows.append((E(names[eid]), segs))
     ci = 0
     for unit, group in by_unit.items():
         lines = []
@@ -1527,11 +1524,12 @@ def history_graph_card(ctx, cfg):
             ci += 1
             lines.append((col, pts))
             legend.append('<span class="lg"><i style="background:%s"></i>%s <b>%s</b></span>' % (
-                col, E(names.get(eid) or ctx.name(eid)), ctx.state_html(eid)))
-        parts.append('<div class="legend">%s</div>%s' % ("".join(legend), charts.line_chart(lines, t0, now, unit)))
+                col, E(names[eid]), ctx.state_html(eid)))
+        parts.append('<div class="legend">%s</div>%s' % ("".join(legend), charts.line_chart(
+            lines, t0, now, unit, 150, xs=x_ticks(ctx, t0, now), fmt=ctx.group_digits)))
     if rows:
         parts.append(charts.timeline(rows, t0, now))
-    parts.append(time_axis(ctx, t0, now))
+        parts.append(time_axis(ctx, t0, now))
     return '<div class="card history">%s</div>' % "".join(parts)
 
 
@@ -1543,47 +1541,103 @@ def time_axis(ctx, t0, t1):
         lab(t0), lab((t0 + t1) / 2), "now")
 
 
+def x_ticks(ctx, t0, t1, most=4):
+    """Round local times between t0 and t1 for a chart: [(epoch seconds, label), ...]."""
+    a = ctx.local(datetime.fromtimestamp(t0, timezone.utc))
+    b = ctx.local(datetime.fromtimestamp(t1, timezone.utc))
+    midnight = a.replace(hour=0, minute=0, second=0, microsecond=0)
+    days = (t1 - t0) / 86400.0
+    if days > 60:
+        months = (b.year - a.year) * 12 + b.month - a.month
+        step = next(s for s in (1, 2, 3, 6, 12, 24, 60, 1200) if months // s <= most)
+        out = []
+        for k in range(step, months + 1, step):
+            y, m = divmod(a.month - 1 + k, 12)
+            out.append((midnight.replace(year=a.year + y, month=m + 1, day=1), str(a.year + y) if step >= 12 else MONTHS[m]))
+    elif days > 1.5:
+        step = next(s for s in (1, 2, 3, 5, 7, 10, 14, 21, 30) if days / s <= most)
+        out = [(midnight + timedelta(days=k), None) for k in range(step, int(days) + 2, step)]
+        out = [(d, "%d %s" % (d.day, MONTHS[d.month - 1])) for d, _ in out]
+    else:
+        hours = days * 24
+        step = next(s for s in (0.25, 0.5, 1, 2, 3, 4, 6, 8, 12) if hours / s <= most)
+        out = [midnight + timedelta(hours=step * k) for k in range(1, int(48 / step) + 1)]
+        out = [(d, d.strftime("%H:%M")) for d in out]
+    return [(d.timestamp(), name) for d, name in out if t0 <= d.timestamp() <= t1]
+
+
+def graph_names(ctx, eids, own):
+    """Names for a graph's legend: like HA without the device's name, except where two would be the same."""
+    def short(eid):
+        name = str(ctx.name(eid, {"type": "entity"} if ctx.reg(eid) else None))
+        dev = ctx.d.devices.get(ctx.reg(eid).get("device_id")) or {}
+        prefix = str(dev.get("name_by_user") or dev.get("name") or "") + " "
+        return name[len(prefix):] if len(prefix) > 1 and name.startswith(prefix) and len(name) > len(prefix) else name
+    names = {eid: str(ctx.name(eid, own[eid])) if own.get(eid) else short(eid) for eid in eids}
+    taken = list(names.values())
+    return {eid: n if own.get(eid) or taken.count(n) == 1 else str(ctx.name(eid)) for eid, n in names.items()}
+
+
 def statistics_graph_card(ctx, cfg):
     days = float(cfg.get("days_to_show") or 30)
     period = cfg.get("period") or ("5minute" if days <= 1 else "hour" if days <= 3 else "day" if days <= 60 else "month")
     types = tuple(cfg.get("stat_types") or ["mean", "min", "max"])
     ents = cfg.get("entities") or []
+    own = {e["entity"]: e.get("name") for e in ents if isinstance(e, dict) and e.get("entity")}
     eids = entity_ids(ents)
     for eid in eids:
         ctx.st(eid)
     data = ctx.data(("stats", tuple(eids), period, days, types), 1800) or {}
     starts = sorted({r.get("start") for eid in eids for r in data.get(eid) or [] if r.get("start") is not None})
     idx = {s: i for i, s in enumerate(starts)}
-    series = []
-    legend = []
+    names = graph_names(ctx, eids, own)
+    bar = cfg.get("chart_type") == "bar"
+    # Like HA: a sensor has one colour. Its lowest and highest values are paler, with the space between them shaded.
+    order = [t for t in ("min", "mean", "max") if t in types] + [t for t in types if t not in ("min", "mean", "max")]
+    colors = 0
+    lines, bands, bars, legend = [], [], [], []
     for eid in eids:
-        rows = data.get(eid) or []
-        for st in types:
+        found = {}
+        for st in order:
             vals = [None] * len(starts)
-            for r in rows:
+            for r in data.get(eid) or []:
                 if r.get(st) is not None and r.get("start") in idx:
                     vals[idx[r["start"]]] = float(r[st])
             if any(v is not None for v in vals):
-                col = charts.color(len(series))
-                series.append((col, vals))
-                label = ctx.name(eid) + ("" if len(types) == 1 else " (%s)" % st)
-                legend.append('<span class="lg"><i style="background:%s"></i>%s</span>' % (col, E(label)))
+                found[st] = vals
+        shared = None
+        for st in [t for t in order if t in found]:
+            if st in ("min", "mean", "max") and shared:
+                col = shared
+            else:
+                col = charts.color(colors)
+                colors += 1
+                if st in ("min", "mean", "max"):
+                    shared = col
+            pale = st in ("min", "max") and ("mean" in found or "min" in found and "max" in found)
+            pts = [(starts[i] / 1000.0, v) for i, v in enumerate(found[st]) if v is not None]
+            bars.append((col, .45 if pale else 1, found[st]))
+            if not (st in ("min", "max") and "min" in found and "max" in found):
+                lines.append((col, pts))
+            elif st == "max":
+                bands.append((col, [(starts[i] / 1000.0, v) for i, v in enumerate(found["min"]) if v is not None], pts))
+            legend.append('<span class="lg"><i style="background:%s%s"></i>%s</span>' % (
+                col, ";opacity:.45" if pale else "",
+                E(names[eid] + ("" if len(types) == 1 else " (%s)" % st))))
     unit = ctx.unit(eids[0]) if eids else ""
-    if cfg.get("chart_type") == "bar":
-        chart = charts.bar_chart(series, unit)
+    if bar:
+        def lab(ms):
+            d = ctx.local(datetime.fromtimestamp(ms / 1000.0, timezone.utc))
+            return d.strftime("%H:%M") if period in ("5minute", "hour") and days <= 1 else \
+                MONTHS[d.month - 1] if period == "month" else "%d %s" % (d.day, MONTHS[d.month - 1])
+        every = max(1, -(-len(starts) // 4))
+        periods = [lab(s) if (i - every // 2) % every == 0 else None for i, s in enumerate(starts)]
+        chart = charts.bar_chart(bars, unit, 150, periods, ctx.group_digits)
     else:
         t0 = (starts[0] / 1000.0) if starts else 0
         t1 = (starts[-1] / 1000.0) if starts else 1
-        lines = [(c, [(starts[i] / 1000.0, v) for i, v in enumerate(vals) if v is not None]) for c, vals in series]
-        chart = charts.line_chart(lines, t0, t1, unit)
-    axis = ""
-    if starts:
-        def lab(ms):
-            d = ctx.local(datetime.fromtimestamp(ms / 1000.0, timezone.utc))
-            return d.strftime("%H:%M") if period in ("5minute", "hour") and days <= 1 else "%d %s" % (d.day, MONTHS[d.month - 1])
-        axis = '<div class="taxis"><span>%s</span><span></span><span>%s</span></div>' % (lab(starts[0]), lab(starts[-1]))
-    return '<div class="card history">%s<div class="legend">%s</div>%s%s</div>' % (
-        card_title(cfg), "".join(legend), chart, axis)
+        chart = charts.line_chart(lines, t0, t1, unit, 150, bands=bands, xs=x_ticks(ctx, t0, t1), fmt=ctx.group_digits)
+    return '<div class="card history">%s<div class="legend">%s</div>%s</div>' % (card_title(cfg), "".join(legend), chart)
 
 
 PERIOD_NAMES = {"day": "Today", "week": "This week", "month": "This month", "year": "This year"}
