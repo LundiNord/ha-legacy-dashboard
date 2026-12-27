@@ -190,6 +190,6 @@
 - History and statistics graphs have a scale beside them, grid lines and more
   times, instead of labels on top of the lines.
 - Statistics graphs use one colour per sensor and shade the space between its
-  lowest and highest values, as in Home Assistant. Names set in the card work.
-- Graphs name sensors without their device, as in Home Assistant. Sensors whose
-  names would then be the same keep the device's name.
+  lowest and highest values, as in Home Assistant.
+- Statistics graphs use the names set for their sensors in the card, also when
+  built from parts such as "entity" without the device.

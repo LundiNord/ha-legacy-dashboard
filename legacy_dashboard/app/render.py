@@ -1496,7 +1496,7 @@ def history_graph_card(ctx, cfg):
     hours = float(cfg.get("hours_to_show") or 24)
     ents = cfg.get("entities") or []
     eids = entity_ids(ents)
-    names = graph_names(ctx, eids, {e["entity"]: e.get("name") for e in ents if isinstance(e, dict) and e.get("entity")})
+    names = graph_names(ctx, ents)
     series = history_series(ctx, eids, hours)
     now = ctx.now.timestamp()
     t0 = now - hours * 3600
@@ -1566,16 +1566,10 @@ def x_ticks(ctx, t0, t1, most=4):
     return [(d.timestamp(), name) for d, name in out if t0 <= d.timestamp() <= t1]
 
 
-def graph_names(ctx, eids, own):
-    """Names for a graph's legend: like HA without the device's name, except where two would be the same."""
-    def short(eid):
-        name = str(ctx.name(eid, {"type": "entity"} if ctx.reg(eid) else None))
-        dev = ctx.d.devices.get(ctx.reg(eid).get("device_id")) or {}
-        prefix = str(dev.get("name_by_user") or dev.get("name") or "") + " "
-        return name[len(prefix):] if len(prefix) > 1 and name.startswith(prefix) and len(name) > len(prefix) else name
-    names = {eid: str(ctx.name(eid, own[eid])) if own.get(eid) else short(eid) for eid in eids}
-    taken = list(names.values())
-    return {eid: n if own.get(eid) or taken.count(n) == 1 else str(ctx.name(eid)) for eid, n in names.items()}
+def graph_names(ctx, ents):
+    """The names in a graph: the one set for the sensor in the card, else the entity's name, as in HA."""
+    own = {e["entity"]: e.get("name") for e in ents if isinstance(e, dict) and e.get("entity")}
+    return {eid: str(ctx.name(eid, own.get(eid))) for eid in entity_ids(ents)}
 
 
 def statistics_graph_card(ctx, cfg):
@@ -1583,14 +1577,13 @@ def statistics_graph_card(ctx, cfg):
     period = cfg.get("period") or ("5minute" if days <= 1 else "hour" if days <= 3 else "day" if days <= 60 else "month")
     types = tuple(cfg.get("stat_types") or ["mean", "min", "max"])
     ents = cfg.get("entities") or []
-    own = {e["entity"]: e.get("name") for e in ents if isinstance(e, dict) and e.get("entity")}
     eids = entity_ids(ents)
     for eid in eids:
         ctx.st(eid)
     data = ctx.data(("stats", tuple(eids), period, days, types), 1800) or {}
     starts = sorted({r.get("start") for eid in eids for r in data.get(eid) or [] if r.get("start") is not None})
     idx = {s: i for i, s in enumerate(starts)}
-    names = graph_names(ctx, eids, own)
+    names = graph_names(ctx, ents)
     bar = cfg.get("chart_type") == "bar"
     # Like HA: a sensor has one colour. Its lowest and highest values are paler, with the space between them shaded.
     order = [t for t in ("min", "mean", "max") if t in types] + [t for t in types if t not in ("min", "mean", "max")]
