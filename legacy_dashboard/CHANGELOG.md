@@ -246,3 +246,11 @@
 - The page's `<html lang>` follows the option, so Safari hyphenates and reads
   dates in that language.
 
+## 0.11.4
+
+- `build.yaml`: Supervisor builds the app from the base image of the machine's
+  architecture. Without it, the Dockerfile's `amd64` default was used on every
+  machine, so the build failed on Home Assistant Green, a Raspberry Pi and any
+  other aarch64 system with `no match for platform in manifest`.
+
+
