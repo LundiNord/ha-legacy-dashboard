@@ -253,4 +253,11 @@
   machine, so the build failed on Home Assistant Green, a Raspberry Pi and any
   other aarch64 system with `no match for platform in manifest`.
 
+## 0.11.5
+
+- A dashboard that can't be loaded (a wrong `url_path` in the `dashboards`
+  option, usually) now names the dashboards Home Assistant knows, so the right
+  value is on screen instead of "unknown config".
+
+
 

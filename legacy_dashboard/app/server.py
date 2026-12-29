@@ -263,6 +263,19 @@ class Hass:
         self.icons = icons
         LOG.info("Loaded %d translations, %d entity icons", len(tr), len(icons))
 
+    async def _dashboard_paths(self):
+        """The dashboards Home Assistant knows, for the error note when one can't be loaded."""
+        paths = []
+        try:
+            for d in await self.call({"type": "lovelace/dashboards/list"}):
+                if d.get("url_path"):
+                    paths.append(d["url_path"])
+        except Exception as e:  # noqa: BLE001
+            LOG.info("dashboards list: %s", e)
+        if "lovelace" not in paths:
+            paths.insert(0, "lovelace")  # the default Overview, which is not in the list
+        return paths
+
     async def _load_lovelace(self, dash):
         lang = i18n.normalize(self.opts.get("language"))
         if dash == "energy":
@@ -274,8 +287,12 @@ class Hass:
             cfg = await self.call({"type": "lovelace/config", "url_path": dash, "force": True})
         except Exception as e:  # noqa: BLE001
             LOG.warning("dashboard %s: %s", dash, e)
+            note = i18n.t(lang, "dashboard_error", dash, e)
+            known = await self._dashboard_paths()
+            if known:
+                note += "\n\n" + i18n.t(lang, "dashboards_available", ", ".join("`%s`" % p for p in known))
             cfg = {"views": [{"title": i18n.t(lang, "not_found"), "cards": [
-                {"type": "markdown", "content": i18n.t(lang, "dashboard_error", dash, e)}]}]}
+                {"type": "markdown", "content": note}]}]}
         self.lovelace[dash] = cfg
         self._bump_config()
 
