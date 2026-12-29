@@ -15,7 +15,8 @@ refreshes the cards when states change.
   `/?d=<url_path>`. Only these dashboards are served.
   Add `energy` for an Energy page with the meters from Home Assistant's energy
   settings, for today, yesterday, this week, month or year.
-- `language`: language for state names (`en`, `da`, ...).
+- `language`: language for state names and the app's own buttons (`en`, `de`,
+  `pt`, ...).
 - `appearance`: `auto` (default), `sun`, `dark` or `light`. `sun` is light from
   sunrise to sunset and dark at night, using Home Assistant's `sun.sun`. Restart
   the app after changing it. With `auto` the page

@@ -38,7 +38,7 @@ class DemoHass(server.Hass):
     """The app's cache object, filled from demo_data instead of a websocket."""
 
     def __init__(self):
-        super().__init__({"dashboards": [DASH], "language": "en"})
+        super().__init__({"dashboards": [DASH], "language": os.environ.get("DEMO_LANG", "en")})
         self.states = D.STATES
         self.registry = {eid: dict(r, entity_id=eid) for eid, r in D.REGISTRY.items()}
         self.area_names = dict(D.AREAS)
@@ -144,11 +144,13 @@ class Builder:
         r = await self.hass.render(DASH, v, more)
         view = r["views"][r["vidx"]]
         vpath = render.view_path(view, r["vidx"])
+        lang = server.i18n.normalize(self.hass.opts.get("language"))
         doc = server.PAGE.format(
             title=render.E("%s · Legacy Dashboard demo" % r["title"]), mode=r["mode"],
             theme_color=server.THEME_COLORS[r["mode"]], status_bar=server.STATUS_BAR[r["mode"]], sv=self.version, ts=server.text_size(self.hass.opts), switch=0, ret=0, css=r["css"] + DEMO_CSS,
             ver="demo", rev=0, dash=DASH, view=render.E(vpath), off="", tabs=r["tabs"], layout=r["layout"],
-            more=render.E(more))
+            more=render.E(more), lang=lang, i18n=render.E(json.dumps(server.i18n.for_js(lang))),
+            offline_text=render.E(server.i18n.t(lang, "offline")))
         doc = doc.replace('<noscript><meta http-equiv="refresh" content="30"></noscript>\n', "")
         doc = doc.replace('="/static/', '="static/')
         doc = doc.replace('<body ', '<body data-demo="1" ', 1)

@@ -234,3 +234,15 @@
   `volumeStepSize` is followed, and `step` of a tile's volume buttons as before.
 - Quick taps on the volume buttons all count, also when the speaker is slow to
   report its new volume.
+
+## 0.11.3
+
+- The `language` option now also sets the page's own words, not just the state
+  names: Back, Loading…, the light panel, the media player, the Energy page,
+  relative times ("há 5 minutos") and the notes in app.js. Missing words fall
+  back to English, so a language can be translated one string at a time.
+- Portuguese (`pt`, and `pt-BR` until it has its own words): page strings and the
+  add-on's Configuration tab.
+- The page's `<html lang>` follows the option, so Safari hyphenates and reads
+  dates in that language.
+

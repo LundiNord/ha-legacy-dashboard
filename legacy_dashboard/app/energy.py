@@ -8,6 +8,7 @@ option for a ready-made page, or use the energy-* cards on any dashboard.
 from datetime import datetime, timedelta, timezone
 
 import charts
+import i18n
 
 E = charts.E
 
@@ -18,32 +19,32 @@ GAS, WATER, HEAT = "#c2453a", "#00bcd4", "#ff7043"
 UNTRACKED = "#7f8a96"
 METER_COLORS = {"gas": GAS, "water": WATER, "heat": HEAT}
 
-MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 CURRENCIES = {"EUR": "€", "USD": "$", "GBP": "£"}
 # period -> (label, view path, statistics period)
-PERIODS = [("today", "Today", "energy", "hour"), ("yesterday", "Yesterday", "energy-yesterday", "hour"),
-           ("week", "Week", "energy-week", "day"), ("month", "Month", "energy-month", "day"),
-           ("year", "Year", "energy-year", "month")]
+PERIODS = [("today", "today", "energy", "hour"), ("yesterday", "yesterday", "energy-yesterday", "hour"),
+           ("week", "week", "energy-week", "day"), ("month", "month", "energy-month", "day"),
+           ("year", "year", "energy-year", "month")]
 
 
-def views():
+def views(lang="en"):
     """The views of the built-in Energy page: one per period. Only the first gets a tab."""
     out = []
     for period, _, path, _ in PERIODS:
         def card(t, **kw):
             return dict({"type": t, "_period": period}, **kw)
         out.append({
-            "title": "Energy", "path": path, "icon": "mdi:lightning-bolt", "show_icon_and_title": True, "type": "sections",
+            "title": i18n.t(lang, "energy"), "path": path, "icon": "mdi:lightning-bolt", "show_icon_and_title": True, "type": "sections",
             "visible": period == "today", "tab_parent": PERIODS[0][2],
             "sections": [
                 {"cards": [card("energy-date-selection"), card("energy-distribution"),
                            card("energy-self-sufficiency-gauge"), card("energy-solar-consumed-gauge"),
                            card("energy-grid-neutrality-gauge", grid_options={"columns": 12})]},
-                {"cards": [card("energy-usage-graph", title="Electricity use"),
-                           card("energy-solar-graph", title="Solar production"),
-                           card("energy-gas-graph", title="Gas"), card("energy-water-graph", title="Water")]},
-                {"cards": [card("energy-sources-table", title="Sources"),
-                           card("energy-devices-graph", title="Devices")]},
+                {"cards": [card("energy-usage-graph", title=i18n.t(lang, "electricity_use")),
+                           card("energy-solar-graph", title=i18n.t(lang, "solar_production")),
+                           card("energy-gas-graph", title=i18n.t(lang, "gas")),
+                           card("energy-water-graph", title=i18n.t(lang, "water"))]},
+                {"cards": [card("energy-sources-table", title=i18n.t(lang, "sources")),
+                           card("energy-devices-graph", title=i18n.t(lang, "devices"))]},
             ]})
     return out
 
@@ -265,7 +266,8 @@ class Energy:
         def lab(d):
             if self.step == "hour":
                 return "%02d:00" % d.hour
-            return MONTHS[d.month - 1] if self.step == "month" else "%d %s" % (d.day, MONTHS[d.month - 1])
+            months = self.ctx.months()
+            return months[d.month - 1] if self.step == "month" else "%d %s" % (d.day, months[d.month - 1])
         s = self.slots
         return '<div class="taxis"><span>%s</span><span>%s</span><span>%s</span></div>' % (
             lab(s[0]), lab(s[len(s) // 2]), lab(s[-1]))
@@ -295,10 +297,7 @@ def date_selection_card(ctx, cfg):
         return ""
     return '<div class="eper">%s</div>' % "".join(
         '<a class="pill%s" href="/?d=%s&amp;v=%s">%s</a>' % (
-            " sel" if p == cfg["_period"] else "", E(ctx.dash), path, label) for p, label, path, _ in PERIODS)
-
-
-NO_SETUP = "Energy isn't set up in Home Assistant yet. Add your meters to its Energy dashboard first."
+            " sel" if p == cfg["_period"] else "", E(ctx.dash), path, E(ctx.t(label))) for p, label, path, _ in PERIODS)
 
 
 def node(ctx, x, y, col, icon, label, lines, label_above=False, ring=""):
@@ -339,7 +338,7 @@ def distribution_card(ctx, cfg):
     en = Energy(ctx, cfg)
     if not en.ok:
         # While the settings are still loading the card renders again right after.
-        return '<div class="card note">%s</div>' % E(NO_SETUP)
+        return '<div class="card note">%s</div>' % E(ctx.t("no_setup"))
     gas = [m["from"] for m in en.p["meters"] if m["res"] == "gas"]
     water = [m["from"] for m in en.p["meters"] if m["res"] == "water"]
     top, bottom = bool(en.solar or gas), bool(en.p["battery"] or water)
@@ -365,20 +364,20 @@ def distribution_card(ctx, cfg):
     if gas:
         v = en.total(gas)
         out.append(flow_line((hx, 102), (hx, 115), (hx, 125), (hx, 140), v, GAS))
-        out.append(node(ctx, hx, ty, GAS, "fire", "Gas", [("%s %s" % (num(v), en.unit("gas", gas)), "")], True))
+        out.append(node(ctx, hx, ty, GAS, "fire", ctx.t("gas"), [("%s %s" % (num(v), en.unit("gas", gas)), "")], True))
     if water:
         v = en.total(water)
         out.append(flow_line((hx, 258), (hx, 245), (hx, 235), (hx, 220), v, WATER))
-        out.append(node(ctx, hx, by, WATER, "water", "Water", [("%s %s" % (num(v), en.unit("water", water)), "")]))
+        out.append(node(ctx, hx, by, WATER, "water", ctx.t("water"), [("%s %s" % (num(v), en.unit("water", water)), "")]))
     if en.solar:
-        out.append(node(ctx, mx, ty, SOLAR, "solar-power", "Solar", [(kwh(en.total(en.solar)), "")], True))
+        out.append(node(ctx, mx, ty, SOLAR, "solar-power", ctx.t("solar"), [(kwh(en.total(en.solar)), "")], True))
     if en.grid_in or en.grid_out:
         lines = [("→ " + kwh(en.total(en.grid_in)), GRID)] if en.grid_in else []
         if en.grid_out:
             lines.insert(0, ("← " + kwh(en.total(en.grid_out)), RETURN))
-        out.append(node(ctx, gx, my, GRID, "transmission-tower", "Grid", lines))
+        out.append(node(ctx, gx, my, GRID, "transmission-tower", ctx.t("grid"), lines))
     if en.p["battery"]:
-        out.append(node(ctx, mx, by, BATTERY_OUT, "battery-high", "Battery", [
+        out.append(node(ctx, mx, by, BATTERY_OUT, "battery-high", ctx.t("battery"), [
             ("↓ " + kwh(en.total(en.bat_in)), BATTERY_IN), ("↑ " + kwh(en.total(en.bat_out)), BATTERY_OUT)]))
     # The home's ring shows where its energy came from.
     parts = [(f("used_solar"), SOLAR), (f("used_battery"), BATTERY_OUT), (f("used_grid"), GRID)]
@@ -389,12 +388,12 @@ def distribution_card(ctx, cfg):
             ring += ('<circle cx="%d" cy="%d" r="40" fill="none" stroke="%s" stroke-width="4" stroke-dasharray="%.2f %.2f" '
                      'transform="rotate(%.2f %d %d)"/>') % (hx, my, col, v / whole * round_, round_, done * 360 - 90, hx, my)
             done += v / whole
-    out.append(node(ctx, hx, my, "#6f7883", "home", "" if water else "Home", [(kwh(f("used_total")), "")], ring=ring))
+    out.append(node(ctx, hx, my, "#6f7883", "home", "" if water else ctx.t("home"), [(kwh(f("used_total")), "")], ring=ring))
     y0, y1 = 0 if top else 132, 364 if bottom else 246
     link = ""
     if cfg.get("link_dashboard") and "energy" in ctx.d.allowed_dashboards:
-        link = '<a class="elink" href="/?d=energy">Energy dashboard</a>'
-    note = "" if en.has_data else '<div class="chart empty">No data for this period yet</div>'
+        link = '<a class="elink" href="/?d=energy">%s</a>' % E(ctx.t("energy_dashboard"))
+    note = "" if en.has_data else '<div class="chart empty">%s</div>' % E(ctx.t("no_data_period"))
     return '<div class="card energy">%s<svg class="edist" viewBox="0 %d 320 %d">%s</svg>%s%s</div>' % (
         title(cfg), y0, y1 - y0, "".join(out), note, link)
 
@@ -403,14 +402,14 @@ def usage_graph_card(ctx, cfg):
     en = Energy(ctx, cfg)
     if not en.ok:
         return ""
-    ups = [("From solar", SOLAR, "used_solar", en.solar), ("From battery", BATTERY_OUT, "used_battery", en.p["battery"]),
-           ("From grid", GRID, "used_grid", en.grid_in)]
+    ups = [("from_solar", SOLAR, "used_solar", en.solar), ("from_battery", BATTERY_OUT, "used_battery", en.p["battery"]),
+           ("from_grid", GRID, "used_grid", en.grid_in)]
     series = [(col, en.flow_series(k)) for _, col, k, on in ups if on]
-    items = [(col, n, num(en.flow(k)) + " kWh") for n, col, k, on in ups if on]
-    for n, col, stat in (("To grid", RETURN, en.grid_out), ("To battery", BATTERY_IN, en.bat_in)):
+    items = [(col, ctx.t(n), num(en.flow(k)) + " kWh") for n, col, k, on in ups if on]
+    for n, col, stat in (("to_grid", RETURN, en.grid_out), ("to_battery", BATTERY_IN, en.bat_in)):
         if stat:
             series.append((col, [None if v is None else -v for v in en.series(stat)]))
-            items.append((col, n, num(en.total(stat)) + " kWh"))
+            items.append((col, ctx.t(n), num(en.total(stat)) + " kWh"))
     if not series:
         return ""
     return '<div class="card history">%s%s%s%s</div>' % (
@@ -478,7 +477,7 @@ def sources_table_card(ctx, cfg):
         sid = en.fixed_sensors.get(f.get("id"))
         res = f.get("resource") or f.get("type")
         if sid in en.stats and want("grid" if res == "electricity" else res):
-            rows.append((UNTRACKED, f.get("name") or "Fixed cost", "", en.total([sid])))
+            rows.append((UNTRACKED, f.get("name") or ctx.t("fixed_cost"), "", en.total([sid])))
     if not rows:
         return ""
     costs = [r[3] for r in rows if r[3] is not None]
@@ -527,7 +526,7 @@ def devices_detail_card(ctx, cfg):
     for i, used in enumerate(en.flow_series("used_total")):
         rest.append(None if used is None else max(0.0, used - sum(s[1][i] or 0 for s in series)))
     series.append((UNTRACKED, rest))
-    items.append((UNTRACKED, "Untracked", num(sum(v or 0 for v in rest)) + " kWh"))
+    items.append((UNTRACKED, ctx.t("untracked"), num(sum(v or 0 for v in rest)) + " kWh"))
     return '<div class="card history">%s%s%s%s</div>' % (
         title(cfg), legend(items), charts.stacked_chart(series, "kWh"), en.axis())
 
@@ -550,7 +549,7 @@ def self_sufficiency_card(ctx, cfg):
         return ""
     used = en.flow("used_total")
     v = max(0.0, min(100.0, (1 - en.total(en.grid_in) / used) * 100)) if used > 0 else None
-    return percent_gauge(v, "Self-sufficient")
+    return percent_gauge(v, ctx.t("self_sufficient"))
 
 
 def solar_consumed(flows):
@@ -592,7 +591,7 @@ def solar_consumed_card(ctx, cfg):
     en = Energy(ctx, cfg)
     if not en.ok or not en.solar or not en.grid_out:
         return ""
-    return percent_gauge(solar_consumed(en.flows), "Solar used at home")
+    return percent_gauge(solar_consumed(en.flows), ctx.t("solar_used_home"))
 
 
 def grid_neutrality_card(ctx, cfg):
@@ -601,10 +600,10 @@ def grid_neutrality_card(ctx, cfg):
         return ""
     got, gave = en.total(en.grid_in), en.total(en.grid_out)
     if not en.has_data or max(got, gave) <= 0:
-        return gauge_html(None, GRID, "–", "Net from the grid")
+        return gauge_html(None, GRID, "–", ctx.t("net_from_grid"))
     v = 1 - gave / got if got >= gave else got / gave - 1  # -1 only returned .. 1 only used
     return gauge_html((v + 1) / 2, GRID, "%s<small> kWh</small>" % num(abs(got - gave)),
-                      "Net from the grid" if got >= gave else "Net to the grid", [(0.0, RETURN), (0.5, GRID)])
+                      ctx.t("net_from_grid") if got >= gave else ctx.t("net_to_grid"), [(0.0, RETURN), (0.5, GRID)])
 
 
 CARDS = {
