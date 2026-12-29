@@ -272,6 +272,15 @@
   and a value with a unit wrap or are clipped, a heading keeps room for its
   badges, and the `/setup` list wraps a long dashboard path.
 
+## 0.11.8
+
+- The weather card fits a narrow column: when there is no room next to the
+  temperature, the condition moves to its own line instead of drawing over it,
+  and the temperature is a little smaller.
+- A glance item's name wraps to two lines before the ellipsis, so a narrow
+  column shows more than "Sensor Qu…".
+
+
 
 
 

@@ -122,7 +122,10 @@ form.err .card, form.err .row { background: #4a1c1a; }
 /* glance */
 .gwrap { display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; }
 .gitem { width: 100%; text-align: center; padding: 6px 2px; display: block; }
-.gname, .gstate { display: block; font-size: 13px; color: #9aa3ad; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gname, .gstate { display: block; font-size: 13px; color: #9aa3ad; overflow: hidden; text-overflow: ellipsis; }
+/* A glance item is one of several narrow columns: two lines before the ellipsis. */
+.gname { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.gstate { white-space: nowrap; }
 .gicon { display: block; color: #9aa3ad; margin: 4px 0; }
 .gicon.on { color: #ffb74d; }
 
@@ -180,11 +183,13 @@ form.err .card, form.err .row { background: #4a1c1a; }
 .clock .date { color: #9aa3ad; font-size: 18px; margin-top: 6px; }
 
 /* weather */
-.wnow { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
-.wicon .ic { width: 64px; height: 64px; color: #e8eaed; }
-.wtemp { font-size: 52px; font-weight: 200; margin: 0 14px 0 8px; line-height: 1; }
-.wtemp small { font-size: 22px; color: #9aa3ad; }
-.wcond { font-size: 14px; color: #9aa3ad; }
+.wnow { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center;
+  -webkit-flex-wrap: wrap; flex-wrap: wrap; }
+.wicon .ic { width: 56px; height: 56px; color: #e8eaed; }
+.wtemp { font-size: 46px; font-weight: 200; margin: 0 10px 0 6px; line-height: 1; }
+.wtemp small { font-size: 20px; color: #9aa3ad; }
+.wcond { font-size: 14px; color: #9aa3ad; -webkit-flex: 1 1 150px; flex: 1 1 150px; min-width: 0;
+  overflow-wrap: break-word; word-wrap: break-word; }
 .wcond b { color: #e8eaed; font-size: 17px; font-weight: 600; }
 .fc { display: -webkit-flex; display: flex; margin-top: 14px; }
 .fday { -webkit-flex: 1 1 0; flex: 1 1 0; text-align: center; }
