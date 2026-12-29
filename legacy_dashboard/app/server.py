@@ -68,6 +68,8 @@ class Hass:
     def __init__(self, opts):
         self.opts = opts
         self.allowed_dashboards = list(opts["dashboards"])
+        self.dashboards = None       # [{'url_path', 'title'}]: what Home Assistant has
+        self.dashboards_time = 0.0
         self.states = {}
         self.registry = {}
         self.devices = {}
@@ -219,6 +221,9 @@ class Hass:
         states = await self.call({"type": "get_states"})
         self.states = {s["entity_id"]: self._slim(s) for s in states}
         await self._load_registry()
+        # So the add-on's log shows the values for the dashboards option.
+        LOG.info("Dashboards in Home Assistant: %s", ", ".join(await self._dashboard_paths()))
+        LOG.info("Showing: %s", ", ".join(self.allowed_dashboards) or "(none: see /setup)")
         await self._load_translations()
         await self._load_themes()
         for d in self.allowed_dashboards:
@@ -263,18 +268,24 @@ class Hass:
         self.icons = icons
         LOG.info("Loaded %d translations, %d entity icons", len(tr), len(icons))
 
-    async def _dashboard_paths(self):
-        """The dashboards Home Assistant knows, for the error note when one can't be loaded."""
-        paths = []
+    async def dashboards_list(self):
+        """The dashboards Home Assistant knows: [{'url_path', 'title'}], the default first."""
+        if self.dashboards is not None and time.time() - self.dashboards_time < 60:
+            return self.dashboards
+        out = []
         try:
             for d in await self.call({"type": "lovelace/dashboards/list"}):
                 if d.get("url_path"):
-                    paths.append(d["url_path"])
+                    out.append({"url_path": d["url_path"], "title": d.get("title") or d["url_path"]})
         except Exception as e:  # noqa: BLE001
             LOG.info("dashboards list: %s", e)
-        if "lovelace" not in paths:
-            paths.insert(0, "lovelace")  # the default Overview, which is not in the list
-        return paths
+        # The default Overview is not in that list.
+        out.insert(0, {"url_path": "lovelace", "title": i18n.t(self.opts.get("language"), "overview")})
+        self.dashboards, self.dashboards_time = out, time.time()
+        return out
+
+    async def _dashboard_paths(self):
+        return [d["url_path"] for d in await self.dashboards_list()]
 
     async def _load_lovelace(self, dash):
         lang = i18n.normalize(self.opts.get("language"))
@@ -291,6 +302,7 @@ class Hass:
             known = await self._dashboard_paths()
             if known:
                 note += "\n\n" + i18n.t(lang, "dashboards_available", ", ".join("`%s`" % p for p in known))
+            note += "\n\n[%s](/setup)" % i18n.t(lang, "dashboards_link")
             cfg = {"views": [{"title": i18n.t(lang, "not_found"), "cards": [
                 {"type": "markdown", "content": note}]}]}
         self.lovelace[dash] = cfg
@@ -654,14 +666,63 @@ PAGE = """<!DOCTYPE html>
 
 
 def pick_dash(request, hass):
-    d = request.query.get("d") or hass.allowed_dashboards[0]
+    d = request.query.get("d") or (hass.allowed_dashboards[0] if hass.allowed_dashboards else "lovelace")
     if d not in hass.allowed_dashboards:
         raise web.HTTPNotFound(text=i18n.t(hass.opts.get("language"), "dashboard_not_listed", d))
     return d
 
 
+SETUP = """<!DOCTYPE html>
+<html lang="{lang}"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Legacy Dashboard</title>
+<style>
+body {{ font: 16px/1.5 -apple-system, Helvetica, Arial, sans-serif; background: #0e1216; color: #e8eaed; margin: 0; padding: 24px; }}
+h1 {{ font-size: 24px; margin: 0 0 4px; }}
+h2 {{ font-size: 13px; margin: 28px 0 8px; color: #9aa4af; text-transform: uppercase; letter-spacing: .06em; }}
+p {{ margin: 8px 0; color: #c3c9d0; }}
+ul {{ list-style: none; padding: 0; margin: 0; }}
+li {{ background: #1a2129; border-radius: 12px; padding: 10px 14px; margin: 6px 0; }}
+li b {{ font-size: 17px; }}
+code {{ font-family: ui-monospace, Menlo, monospace; background: #1a2129; color: #8ab4f8; border-radius: 6px; padding: 2px 6px; }}
+pre {{ font-family: ui-monospace, Menlo, monospace; background: #1a2129; color: #cfe3ff; border-radius: 12px; padding: 12px 16px; overflow-x: auto; }}
+a {{ color: #8ab4f8; }}
+</style></head><body>
+<h1>Legacy Dashboard</h1>
+<p>{intro}</p>
+<h2>{known}</h2>
+<ul>{items}</ul>
+<h2>{option}</h2>
+<pre>{yaml}</pre>
+<p>{restart}</p>
+</body></html>"""
+
+
+async def setup(request):
+    """Lists the dashboards Home Assistant has: the values for the dashboards option."""
+    hass = request.app["hass"]
+    lang = i18n.normalize(hass.opts.get("language"))
+    dashboards = await hass.dashboards_list()
+    items = []
+    for d in dashboards:
+        link = ""
+        if d["url_path"] in hass.allowed_dashboards:
+            link = ' <a href="/?d=%s">%s</a>' % (quote(d["url_path"]), render.E(i18n.t(lang, "setup_open")))
+        items.append('<li><b>%s</b><br><code>%s</code>%s</li>' % (
+            render.E(d["title"]), render.E(d["url_path"]), link))
+    chosen = hass.allowed_dashboards or [d["url_path"] for d in dashboards]
+    yaml = "dashboards:\n" + "".join("  - %s\n" % p for p in chosen) + "language: %s" % lang
+    text = SETUP.format(
+        lang=lang, items="".join(items), yaml=render.E(yaml),
+        intro=render.E(i18n.t(lang, "setup_intro")), known=render.E(i18n.t(lang, "setup_known")),
+        option=render.E(i18n.t(lang, "setup_option")), restart=render.E(i18n.t(lang, "setup_restart")))
+    return web.Response(text=text, content_type="text/html", headers={"Cache-Control": "no-store"})
+
+
 async def page(request):
     hass = request.app["hass"]
+    if not hass.allowed_dashboards:
+        raise web.HTTPFound("/setup")
     dash = pick_dash(request, hass)
     v = request.query.get("v", "")
     more = request.query.get("e", "")
@@ -872,6 +933,7 @@ def main():
     app = web.Application()
     app["hass"] = hass
     app.router.add_get("/", page)
+    app.router.add_get("/setup", setup)
     app.router.add_get("/frag", frag)
     app.router.add_get("/rev", rev)
     app.router.add_get("/events", events)

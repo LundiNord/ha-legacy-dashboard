@@ -13,6 +13,9 @@ refreshes the cards when states change.
 - `dashboards`: the dashboard URL paths this app may show (for example
   `dashboard-kitchen`). The first one is the default; others open with
   `/?d=<url_path>`. Only these dashboards are served.
+  Not sure of the paths? Open `http://<home-assistant>:8124/setup`: it lists
+  the dashboards Home Assistant has, and the option to paste. The app's log
+  also names them at every start.
   Add `energy` for an Energy page with the meters from Home Assistant's energy
   settings, for today, yesterday, this week, month or year.
 - `language`: language for state names and the app's own buttons (`en`, `de`,

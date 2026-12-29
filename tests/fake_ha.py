@@ -27,6 +27,9 @@ DASHBOARD = {"title": "Home", "views": [
 DASHBOARD["views"].append({"title": "Volume", "path": "volume", "subview": True, "cards": [
     {"type": "custom:maxi-media-player", "entities": ["media_player.kitchen_speaker"]}]})
 
+# lovelace/config fails for anything else, with Home Assistant's "unknown config".
+KNOWN_DASHBOARDS = {"home", "dashboard-kitchen", "lovelace"}
+
 connections = set()
 calls = []  # the services that the app called
 subscriptions = {}  # event type -> (connection, id)
@@ -44,6 +47,9 @@ def answer(msg):
         return DASHBOARD
     if kind.startswith("config/"):
         return []
+    if kind == "lovelace/dashboards/list":
+        return [{"url_path": "home", "title": "Home", "mode": "storage"},
+                {"url_path": "dashboard-kitchen", "title": "Kitchen", "mode": "storage"}]
     return {}
 
 
@@ -57,6 +63,10 @@ async def websocket(request):
     async for m in ws:
         if m.type == WSMsgType.TEXT:
             msg = json.loads(m.data)
+            if msg["type"] == "lovelace/config" and msg.get("url_path") not in KNOWN_DASHBOARDS:
+                await ws.send_json({"id": msg["id"], "type": "result", "success": False,
+                                    "error": {"code": "unknown_error", "message": "unknown config"}})
+                continue
             if msg["type"] == "call_service":
                 calls.append(msg)
             await ws.send_json({"id": msg["id"], "type": "result", "success": True, "result": answer(msg)})

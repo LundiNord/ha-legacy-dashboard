@@ -259,5 +259,13 @@
   option, usually) now names the dashboards Home Assistant knows, so the right
   value is on screen instead of "unknown config".
 
+## 0.11.6
+
+- `/setup` lists the dashboards Home Assistant has, with the `dashboards`
+  option ready to paste, so the option is not set blind. The app also logs the
+  list at every start, and a page whose dashboards option is empty opens
+  `/setup` instead of failing.
+
+
 
 
