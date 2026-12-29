@@ -537,3 +537,15 @@ body.theme-light { background: #eef1f5; color: #111827; }
 .theme-light .elink { color: #2563eb; }
 .theme-light .etab td { border-bottom-color: #e5e7eb; }
 .theme-light .edbar { background: #e5e7eb; }
+
+/* ---- text stays inside its box ----
+ * Old WebKit needs the -webkit- prefix on some of this, and a flex child only
+ * shrinks below its content with min-width: 0. Long entity names, markdown
+ * links and large values with a unit are the usual ones that overflow. */
+.htext { min-width: 0; overflow-wrap: break-word; word-wrap: break-word; }
+.ctitle, .sname, .vtitle { overflow-wrap: break-word; word-wrap: break-word; }
+.md, .md p, .md li, .md td { overflow-wrap: break-word; word-wrap: break-word; }
+.md pre, .md code { white-space: pre-wrap; word-wrap: break-word; }
+.sval, .gval { overflow: hidden; }
+.m3title, .m3room { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip .bn, .chip .bs { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

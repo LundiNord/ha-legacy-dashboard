@@ -682,9 +682,11 @@ h1 {{ font-size: 24px; margin: 0 0 4px; }}
 h2 {{ font-size: 13px; margin: 28px 0 8px; color: #9aa4af; text-transform: uppercase; letter-spacing: .06em; }}
 p {{ margin: 8px 0; color: #c3c9d0; }}
 ul {{ list-style: none; padding: 0; margin: 0; }}
-li {{ background: #1a2129; border-radius: 12px; padding: 10px 14px; margin: 6px 0; }}
+li {{ background: #1a2129; border-radius: 12px; padding: 10px 14px; margin: 6px 0;
+  overflow-wrap: break-word; word-wrap: break-word; }}
 li b {{ font-size: 17px; }}
-code {{ font-family: ui-monospace, Menlo, monospace; background: #1a2129; color: #8ab4f8; border-radius: 6px; padding: 2px 6px; }}
+code {{ font-family: ui-monospace, Menlo, monospace; background: #1a2129; color: #8ab4f8; border-radius: 6px; padding: 2px 6px;
+  overflow-wrap: break-word; word-wrap: break-word; }}
 pre {{ font-family: ui-monospace, Menlo, monospace; background: #1a2129; color: #cfe3ff; border-radius: 12px; padding: 12px 16px; overflow-x: auto; }}
 a {{ color: #8ab4f8; }}
 </style></head><body>

@@ -266,6 +266,13 @@
   list at every start, and a page whose dashboards option is empty opens
   `/setup` instead of failing.
 
+## 0.11.7
+
+- Text stays inside its card on a narrow screen: long names, markdown links
+  and a value with a unit wrap or are clipped, a heading keeps room for its
+  badges, and the `/setup` list wraps a long dashboard path.
+
+
 
 
 
