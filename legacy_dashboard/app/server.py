@@ -713,7 +713,7 @@ async def setup(request):
         items.append('<li><b>%s</b><br><code>%s</code>%s</li>' % (
             render.E(d["title"]), render.E(d["url_path"]), link))
     chosen = hass.allowed_dashboards or [d["url_path"] for d in dashboards]
-    yaml = "dashboards:\n" + "".join("  - %s\n" % p for p in chosen) + "language: %s" % lang
+    yaml = "dashboards:\n" + "".join("  - %s\n" % p for p in chosen) + "language: %s" % (hass.opts.get("language") or "en")
     text = SETUP.format(
         lang=lang, items="".join(items), yaml=render.E(yaml),
         intro=render.E(i18n.t(lang, "setup_intro")), known=render.E(i18n.t(lang, "setup_known")),

@@ -29,3 +29,8 @@ def test_a_missing_dashboard_names_the_others(serve):
     assert "nope" in text
     assert "dashboard-kitchen" in text
     assert "See the dashboards" in text  # the link to /setup
+
+
+def test_setup_keeps_the_language(serve):
+    # The app has no German words of its own, but the option still sets the state names.
+    assert "language: de" in get(serve(dashboards=["home"], language="de") + "/setup")

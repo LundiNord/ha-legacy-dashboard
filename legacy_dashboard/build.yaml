@@ -1,7 +1,0 @@
-# The base image for each architecture Supervisor builds this app for. Without
-# this file Supervisor passes no BUILD_FROM, and the Dockerfile's amd64 default
-# is used everywhere: on an aarch64 machine (Home Assistant Green, Raspberry Pi)
-# the build then fails with "no match for platform in manifest".
-build_from:
-  amd64: ghcr.io/home-assistant/amd64-base:3.22
-  aarch64: ghcr.io/home-assistant/aarch64-base:3.22
