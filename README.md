@@ -70,7 +70,9 @@ The constraints that drive the design are:
 2. Install **Legacy Dashboard**. Home Assistant builds it on your device, which
    takes a minute or two.
 3. On the app's **Configuration** tab, list the dashboards it may show (their
-   URL paths):
+   URL paths). Not sure which ones exist? Open
+   `http://<your-home-assistant>:8124/setup`, which lists them and the option
+   to paste.
 
    ```yaml
    dashboards:

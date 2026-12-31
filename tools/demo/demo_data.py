@@ -5,6 +5,7 @@ moment the demo is built, so "5 minutes ago" stays true. build_demo.py
 feeds this to the app's own renderer.
 """
 import math
+import os
 from datetime import datetime, timedelta, timezone
 
 import energy
@@ -561,4 +562,5 @@ MASONRY = {"title": "Masonry", "path": "masonry", "icon": "mdi:view-quilt", "sho
     tile("lock.front_door"), {"type": "clock"},
 ]}
 
-DASHBOARD = {"title": "Demo home", "views": [HOME, HOUSEHOLD, CAMERAS, GRAPHS] + energy.views() + [TOUR, MASONRY]}
+DASHBOARD = {"title": "Demo home", "views": [HOME, HOUSEHOLD, CAMERAS, GRAPHS]
+             + energy.views(os.environ.get("DEMO_LANG", "en")) + [TOUR, MASONRY]}

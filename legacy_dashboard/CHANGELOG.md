@@ -239,3 +239,34 @@
 
 - The coloured circles and squares 🟠 🟡 🟢 🟣 🟤 🟥 🟦 🟧 🟨 🟩 🟪 🟫 show in
   cards and tabs. iOS 12 has no emoji for them and showed a striped box.
+
+## 0.12.0
+
+By telmocalhaco.
+
+- The `language` option now also sets the page's own words, not just the state
+  names: Back, Loading…, the light panel, the media player, the Energy page,
+  relative times ("há 5 minutos") and the notes in app.js. Missing words fall
+  back to English, so a language can be translated one string at a time.
+- Portuguese (`pt`, and `pt-BR` until it has its own words): page strings and the
+  add-on's Configuration tab.
+- The page's `<html lang>` follows the option, so Safari hyphenates and reads
+  dates in that language.
+- The app installs on aarch64 machines (Home Assistant Green, Raspberry Pi):
+  the Dockerfile's base image now covers both architectures. Before, the build
+  stopped with `no match for platform in manifest`.
+- A dashboard that can't be loaded (a wrong `url_path` in the `dashboards`
+  option, usually) now names the dashboards Home Assistant knows, so the right
+  value is on screen instead of "unknown config".
+- `/setup` lists the dashboards Home Assistant has, with the `dashboards`
+  option ready to paste, so the option is not set blind. The app also logs the
+  list at every start, and a page whose dashboards option is empty opens
+  `/setup` instead of failing.
+- Text stays inside its card on a narrow screen: long names, markdown links
+  and a value with a unit wrap or are clipped, a heading keeps room for its
+  badges, and the `/setup` list wraps a long dashboard path.
+- The weather card fits a narrow column: when there is no room next to the
+  temperature, the condition moves to its own line instead of drawing over it,
+  and the temperature is a little smaller.
+- A glance item's name wraps to two lines before the ellipsis, so a narrow
+  column shows more than "Sensor Qu…".

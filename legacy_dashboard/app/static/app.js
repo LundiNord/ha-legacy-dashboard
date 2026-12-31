@@ -12,8 +12,10 @@
   var more = body.getAttribute('data-e') || '';
   /* The demo site (tools/demo) is static: no live updates, buttons only explain. */
   var demo = body.getAttribute('data-demo') === '1';
-  var DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  var I18N = parse(body.getAttribute('data-i18n')) || {};
+  function T(k, d) { return I18N[k] || d; }
+  var DAYS = I18N.daysShort || ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  var MONTHS = I18N.monthsShort || ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   var loading = false, again = false, lastSeen = new Date().getTime();
 
   function xhr(method, url, data, cb) {
@@ -41,12 +43,12 @@
   /* ---- clock and relative times ---- */
   function relText(sec) {
     var s = Math.abs(sec), n, unit;
-    if (s < 60) { return 'now'; }
-    if (s >= 86400) { n = Math.floor(s / 86400); unit = 'day'; }
-    else if (s >= 3600) { n = Math.floor(s / 3600); unit = 'hour'; }
-    else { n = Math.round(s / 60); unit = 'minute'; }
-    var w = n + ' ' + unit + (n === 1 ? '' : 's');
-    return sec > 0 ? 'in ' + w : w + ' ago';
+    if (s < 60) { return T('now', 'now'); }
+    if (s >= 86400) { n = Math.floor(s / 86400); unit = T(n === 1 ? 'day' : 'days', 'day'); }
+    else if (s >= 3600) { n = Math.floor(s / 3600); unit = T(n === 1 ? 'hour' : 'hours', 'hour'); }
+    else { n = Math.round(s / 60); unit = T(n === 1 ? 'minute' : 'minutes', 'minute'); }
+    var w = n + ' ' + unit;
+    return sec > 0 ? T('inFmt', 'in %s').replace('%s', w) : T('agoFmt', '%s ago').replace('%s', w);
   }
 
   function tick() {
@@ -160,7 +162,7 @@
           }
         }
       }
-      st.error = r ? r.error : 'The pictures could not be loaded';
+      st.error = r ? r.error : T('slidesLoad', 'The pictures could not be loaded');
       cb();
     });
   }
@@ -172,7 +174,7 @@
     run = ++st.run;
 
     function done(shown) {
-      var msg = shown ? '' : (st.error || (st.list.length ? 'No image could be loaded' : 'No images found'));
+      var msg = shown ? '' : (st.error || (st.list.length ? T('slidesNoImage', 'No image could be loaded') : T('slidesNoImages', 'No images found')));
       el.querySelector('.diamsg').textContent = msg;
       if (!shown) {
         rmClass(st.imgs[0], 'on'); rmClass(st.imgs[1], 'on');
@@ -347,7 +349,7 @@
   function demoNote() {
     var el = document.getElementById('demotoast');
     if (!el) { return; }
-    el.textContent = 'This is a demo: on your tablet this button would control Home Assistant.';
+    el.textContent = T('demoNote', 'This is a demo: on your tablet this button would control Home Assistant.');
     addClass(el, 'show');
     clearTimeout(demoTimer);
     demoTimer = setTimeout(function () { rmClass(el, 'show'); }, 2500);

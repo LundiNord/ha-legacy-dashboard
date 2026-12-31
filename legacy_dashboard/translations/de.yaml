@@ -4,7 +4,7 @@ configuration:
     description: Die Dashboards, die angezeigt werden, mit dem Namen aus ihrer Adresse (z. B. dashboard-kitchen). Mit "energy" kommt die Energieseite dazu. Das erste öffnet sich als Standard.
   language:
     name: Sprache
-    description: Sprache für die Namen der Zustände, z. B. de, en oder da.
+    description: Sprache für die Namen der Zustände und die Schaltflächen der Seite, z. B. de, en oder pt.
   appearance:
     name: Dunkel oder hell
     description: "dark: immer dunkel. light: immer hell. sun: tagsüber hell, nachts dunkel. auto: folgt dem Home-Assistant-Theme der jeweiligen Ansicht."

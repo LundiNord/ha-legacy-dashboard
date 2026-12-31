@@ -4,7 +4,7 @@ configuration:
     description: The dashboards to show, by the name in their address (such as dashboard-kitchen). Add "energy" for the Energy page. The first one opens by default.
   language:
     name: Language
-    description: Language for state names, such as en, de or da.
+    description: Language for state names and the page's own buttons, such as en, de or pt.
   appearance:
     name: Dark or bright
     description: "dark: always dark. light: always bright. sun: bright by day, dark at night. auto: follows the Home Assistant theme of each view."

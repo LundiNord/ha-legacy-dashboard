@@ -1,0 +1,25 @@
+configuration:
+  dashboards:
+    name: Dashboards
+    description: Os dashboards a mostrar, pelo nome que têm no endereço (por exemplo dashboard-kitchen). Acrescenta "energy" para a página de Energia. O primeiro abre por omissão.
+  language:
+    name: Idioma
+    description: Idioma dos nomes dos estados e dos botões da página, por exemplo pt, en ou de.
+  appearance:
+    name: Escuro ou claro
+    description: "dark: sempre escuro. light: sempre claro. sun: claro de dia, escuro à noite. auto: segue o tema do Home Assistant de cada vista."
+  text_size:
+    name: Tamanho do texto
+    description: Tamanho do texto em percentagem, de 80 a 160.
+  auto_switch:
+    name: Mudar de página automaticamente
+    description: Segundos até abrir sozinho o separador seguinte. 0 desliga.
+  return_to_first_tab:
+    name: Voltar ao primeiro separador
+    description: Segundos sem tocar até voltar a abrir o primeiro separador, por exemplo 60. 0 desliga. Não tem efeito enquanto as páginas mudam automaticamente.
+  tab_icons_only:
+    name: Só ícones nos separadores
+    description: "Mostra apenas o ícone de cada separador, seja qual for a definição da página. As páginas sem ícone mantêm o título."
+  tab_dashboards:
+    name: Dashboards numa só barra de separadores
+    description: Dashboards cujas páginas partilham uma barra de separadores, por esta ordem. Cada um tem de estar também em Dashboards.
