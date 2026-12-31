@@ -571,6 +571,33 @@ def check_condition(ctx, c, own=None):
 # Cards
 
 
+# Coloured circles and squares from 2019 (Unicode 12). iOS 12 and older Android
+# show a striped or empty box for them. The older 🔴 🔵 ⚫ ⚪ are fine.
+NEW_SHAPES = {
+    "\U0001F7E0": "#f4900c", "\U0001F7E1": "#fdcb35", "\U0001F7E2": "#6cb544", "\U0001F7E3": "#a77bd8", "\U0001F7E4": "#a5673f",
+    "\U0001F7E5": "#dd2e44", "\U0001F7E6": "#3b88e0", "\U0001F7E7": "#f4900c", "\U0001F7E8": "#fdcb35", "\U0001F7E9": "#6cb544",
+    "\U0001F7EA": "#a77bd8", "\U0001F7EB": "#a5673f",
+}
+SHAPES_RE = re.compile("[\U0001F7E0-\U0001F7EB]")
+# Whole SVGs and tags with their attributes stay as they are; only text gets the shapes.
+SHAPES_IN_HTML_RE = re.compile(
+    "<svg\\b.*?</svg>|<(?:[^<>\"']|\"[^\"]*\"|'[^']*')*>|([\U0001F7E0-\U0001F7EB])\ufe0f?", re.S)
+
+
+def draw_shapes(out):
+    """Draw the newer coloured circles and squares in some HTML, for browsers without these emoji."""
+    if not SHAPES_RE.search(out):
+        return out
+
+    def shape(m):
+        c = m.group(1)
+        if not c:
+            return m.group(0)
+        return '<span class="shape%s" style="background-color:%s" role="img" aria-label="%s"></span>' % (
+            " round" if c <= "\U0001F7E4" else "", NEW_SHAPES[c], c)
+    return SHAPES_IN_HTML_RE.sub(shape, out)
+
+
 def card_html(ctx, cfg):
     """Render one card to HTML ('' when it should not show)."""
     if not isinstance(cfg, dict):
@@ -2375,7 +2402,7 @@ def render_view(ctx, view, vid, more=None):
     cards = {}
 
     def slot(cid, cfg, width_cls):
-        inner = card_html(ctx, cfg)
+        inner = draw_shapes(card_html(ctx, cfg))
         cards[cid] = inner
         hidden = "" if inner else " hidden"
         return '<div class="cw %s%s" id="%s" data-h="%s">%s</div>' % (width_cls, hidden, cid, h12(inner), inner)
@@ -2424,7 +2451,7 @@ def render_view(ctx, view, vid, more=None):
             max(1, min(4, int(view.get("max_columns", 4) or 4))), "".join(out))
     # Only entities that are on this view get a panel.
     if more and more in ctx.used and more.split(".")[0] in PANEL_DOMAINS:
-        panel = light_panel(ctx, more)
+        panel = draw_shapes(light_panel(ctx, more))
         cards["more"] = panel
         layout += '<div id="more" data-h="%s">%s</div>' % (h12(panel), panel)
     return layout, cards, css
@@ -2480,4 +2507,4 @@ def render_tabs(ctx, dash, views, cur, groups=None):
             E(href), ctx.icon(None, "mdi:arrow-left"), E(view.get("title") or ""))
     if not tabs and not back:
         return ""
-    return '<nav class="tabs" data-home="%s">%s%s</nav>' % (E(home), back, "".join(tabs))
+    return draw_shapes('<nav class="tabs" data-home="%s">%s%s</nav>' % (E(home), back, "".join(tabs)))

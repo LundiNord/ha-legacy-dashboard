@@ -234,3 +234,8 @@
   `volumeStepSize` is followed, and `step` of a tile's volume buttons as before.
 - Quick taps on the volume buttons all count, also when the speaker is slow to
   report its new volume.
+
+## 0.11.3
+
+- The coloured circles and squares 🟠 🟡 🟢 🟣 🟤 🟥 🟦 🟧 🟨 🟩 🟪 🟫 show in
+  cards and tabs. iOS 12 has no emoji for them and showed a striped box.
